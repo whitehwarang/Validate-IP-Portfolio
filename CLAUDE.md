@@ -1,0 +1,43 @@
+# CLAUDE.md — IP Portfolio Validator (지식재산권 가치평가 사전검증 시스템)
+
+이 파일은 이후 세션에서도 같은 원칙을 지키기 위한 핵심 제약 요약이다. 원 지시서의 상세 내용이 우선한다.
+
+## 아키텍처 (변경 시 사용자 확인 필수)
+- `web/index.html` = 서비스의 중심. 화면, 번호 정규화, 대표 권리자 산출, 비교·검증, 유사도, XML 파싱, 엑셀 생성 모두 여기.
+  - HTML·CSS·JS 단일 파일. 외부 CDN·웹폰트·외부 스크립트 금지(인라인 포함만 허용, 버전 고정).
+  - 핵심 로직은 DOM 비의존 `<script id="ipv-core">` 블록에 하나의 네임스페이스로 둔다(Node 테스트에서 추출 실행).
+  - 전송 계층: `RelayTransport`(실제) / `MockTransport`(테스트 모드). 단독 실행 시 테스트 모드.
+- `relay/` = 얇은 로컬 중계기(Python 표준 라이브러리 우선). HTML 제공 + 허용 목록 KIPRIS 오퍼레이션 중계만.
+  - 127.0.0.1에만 바인딩. 세션 토큰·Host·Origin 검사. CORS 허용 헤더 내보내지 않음. 개방형 프록시 금지.
+  - 분석 로직을 넣지 않는다. 자동 재시도는 중계기에서만.
+- 배포: PyInstaller onefile Windows exe (Windows에서만 빌드 가능, 이 개발 환경은 Linux).
+
+## API Key 보안
+- Key를 소스·테스트·fixture·로그·커밋·문서·터미널 출력·엑셀에 남기지 않는다. 출력 시 앞 4자리만.
+- 브라우저 저장소(localStorage 등)에 저장 금지. 중계기 메모리에만. 디스크 저장 금지.
+- 개발 중 Key는 환경변수 `KIPRIS_API_KEY`로만. 대화창에 붙여넣으라고 요청하지 않는다.
+- KIPRIS Plus는 Key를 쿼리 파라미터(`accessKey` 또는 `ServiceKey`)로 받는다 → URL 기록 시 반드시 마스킹.
+
+## 실제 데이터 원칙
+- 공식 명세(plus.kipris.or.kr 데이터 상세 > 오퍼레이션)로 확인한 URL·파라미터·응답 필드만 사용. 근거는 API_SPEC.md.
+- 가상 데이터는 `synthetic_` 접두어 + 화면/엑셀 "테스트 데이터" 표시. 실제 응답 보관은 승인 후 `tests/fixtures_live/`(gitignore)만.
+- 제공되지 않는 정보는 추정하지 않는다("확인 불가"로 표시, "없음"으로 표시 금지).
+- 테스트를 실행하지 않고 통과로 기록하지 않는다. 못 한 것은 "미검증" + 사유.
+
+## 사용자 확인 지점
+Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) / 아키텍처 변경 / 외부 패키지 추가 / 최종 exe 빌드 직전.
+
+## 호출량 제약 (중요)
+- KIPRIS Plus 무료 계정: 전 상품 합산 월 1,000회, 초당 50회(유료 초당 100회). 초과 시 차단 가능.
+- 실제 API 테스트는 호출 상한을 두고, 실행 전 예상 호출 건수를 사용자에게 알린다.
+
+## 명령 (Phase 진행에 따라 갱신)
+- Phase 0 PoC 중계기: `python poc/minimal_relay.py 8765` (Key 없으면 DUMMY 키로 인증 오류 응답만 확인)
+- 개발 모드: `python -m relay --dev` (Phase 1에서 구현)
+- JS 단위 테스트: `node tests/js/run.js` (Phase 1에서 구현)
+- Python 단위 테스트: `python -m pytest tests/relay` (Phase 1에서 구현)
+- 실제 API 테스트: `KIPRIS_API_KEY=... python -m pytest -m live tests/live` (사용자 승인 후)
+
+## 개발 환경 메모
+- 이 클라우드 세션은 Linux. 네트워크는 `plus.kipris.or.kr`, `www.kipris.or.kr`, `www.data.go.kr`만 허용(개인 환경 "Validate-IP-Portfolio").
+- 프록시 경유로 HTTPS만 가능(HTTP 평문 요청은 프록시가 차단). KIPRIS Plus API는 HTTPS로 동작 확인.

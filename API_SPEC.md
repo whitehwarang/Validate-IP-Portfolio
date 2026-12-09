@@ -1,0 +1,130 @@
+# API_SPEC.md — KIPRIS Plus API 조사 결과 (Phase 0 초안)
+
+- 조사일: 2026-12-09
+- 조사 방법: KIPRIS Plus 포털 "데이터 상세 > 오퍼레이션" 화면이 내려주는 공식 명세(요청 주소, 입력값, 출력값, 샘플)를 직접 수집·정리. 공공데이터포털(data.go.kr) 목록, KIPRIS Plus FAQ 병행 확인.
+- 상태 표기: **확인**(공식 문서로 확인) / **실측**(이 환경에서 실제 호출로 확인) / **미검증**(실제 API Key가 있어야 확인 가능)
+- 이 문서의 샘플 값은 공식 문서 예시다. 실제 조회 데이터는 이 문서에 기록하지 않는다.
+
+## 1. 출처
+
+| 자료 | URL |
+|---|---|
+| 데이터 목록(API 50종) | https://plus.kipris.or.kr/portal/data/service/List.do?subTab=SC001&entYn=N&menuNo=200100 |
+| 특허·실용 공개·등록공보 | https://plus.kipris.or.kr/portal/data/service/DBII_000000000000001/view.do?menuNo=200100 |
+| 상표 출원 속보(상표 검색·서지) | https://plus.kipris.or.kr/portal/data/service/DBII_000000000000012/view.do?menuNo=200100 |
+| 디자인 공보 | https://plus.kipris.or.kr/portal/data/service/DBII_000000000000008/view.do?menuNo=200100 |
+| 등록사항(RegistrationService) | https://plus.kipris.or.kr/portal/data/service/DBII_000000000000015/view.do?menuNo=200100 |
+| 권리자 변동 이력(RightHolderService, RightTransferService) | https://plus.kipris.or.kr/portal/data/service/DBII_000000000000541/view.do?menuNo=200100 |
+| 대표 출원인(RpstApplicantService) | https://plus.kipris.or.kr/portal/data/service/DBII_000000000000020/view.do?menuNo=200100 |
+| FAQ(호출 제한, 요금) | https://plus.kipris.or.kr/portal/bbs/Faq_info.do?bbsId=B0000019&menuNo=210190 |
+| 공공데이터포털 등록사항 API | https://www.data.go.kr/data/15056882/openapi.do |
+
+## 2. 공통 사항
+
+| 항목 | 내용 | 상태 |
+|---|---|---|
+| 호스트 | `plus.kipris.or.kr` | 확인 |
+| URL 체계 | (구) `/openapi/rest/{Service}/{operation}?...&accessKey=KEY` / (신) `/kipo-api/kipi/{Service}/{operation}?...&ServiceKey=KEY`. 오퍼레이션마다 문서상 체계가 다름 | 확인 |
+| HTTPS | 공식 샘플은 `http://`이나 `https://`로 두 체계 모두 응답함 | **실측** |
+| 인증 | Key를 **쿼리 파라미터**로 전달(`accessKey` 또는 `ServiceKey`). 헤더 방식 없음 → URL 로그 마스킹 필수 | 확인 |
+| 응답 형식 | XML, UTF-8 (`text/xml;charset=utf-8`) | **실측** |
+| 오류 응답 | HTTP 200 + 본문 `<header><resultCode>…</resultCode><resultMsg>…</resultMsg>` (신 체계는 `<successYN>N</successYN>` 추가) | **실측** |
+| 결과코드 | `30 SERVICE_KEY_IS_NOT_REGISTERED_ERROR` 실측. 정상 시 resultCode가 비어 있거나 `00`(문서 샘플: 빈 값). 결과 없음·한도 초과 코드는 공식 표를 찾지 못함 → resultMsg 원문 표시 + 실측으로 보완 | 일부 실측 / 나머지 미검증 |
+| 호출 제한 | 계정 기준 무료 초당 50회, 유료 초당 100회(초과 시 계정 차단, 해제는 전화·HelpDesk). **무료는 전 상품 합산 월 1,000회**(매월 1일 초기화). 유료 무제한: 1일 5,320원 / 1년 1,941,800원(API 1~2개 상품 50% 할인) | 확인(FAQ) |
+| 상품 신청 | API 상품별로 이용 신청 필요. 무료 정책 상품은 별도 승인 없이 사용 | 확인(FAQ) |
+| 페이지네이션 | 신 체계: `pageNo`, `numOfRows`(기본 20, 최대 500), 응답 `count/totalCount`. 구 체계: `docsStart`, `docsCount`(기본 30, 최대 500), 응답 `TotalSearchCount` | 확인 |
+| 갱신주기 | 공보 일 단위, 등록사항 주 단위, 권리자 변동 이력 일 단위 | 확인 |
+| 호출 IP·도메인 등록 | 문서·FAQ에 요구사항 없음 | 미검증 |
+| 브라우저 직접 호출(CORS) | `Access-Control-Allow-Origin` 헤더 없음. Chromium에서 `blocked by CORS policy` 확인 → **로컬 중계기 필요** | **실측** |
+| 중계기 경유 호출 | Phase 0 PoC(`poc/minimal_relay.py`)로 127.0.0.1 → HTTPS → KIPRIS 왕복, 응답 본문 무변경 전달, Key 마스킹 확인(더미 Key로 인증 오류 응답 수신) | **실측** |
+| 해외 IP에서 접속 | 이 클라우드 환경(국외 추정)에서도 응답함 | 실측 |
+
+## 3. 기능별 구현 가능 여부 (§5.1)
+
+| 필요 기능 | 사용 API | 판단 |
+|---|---|---|
+| 번호 기반 권리 조회 | 특허 `getAdvancedSearch`(applicationNumber/registerNumber), 상표·디자인 `getAdvancedSearch`, 각 `getBibliographyDetailInfoSearch`(출원번호), `RegistrationService/registrationInfo`(등록번호) | **가능** |
+| 현재 권리자 조회 (최초 출원인과 구분) | `RegistrationService/registrationLastRightHolderInfo` → `lastRightHolderName`. 출원인은 서지 `applicantInfo`로 별도 | **가능** (등록된 권리 한정) |
+| 특허고객번호 조회 | `registrationLastRightHolderInfo/lastRightHolderNumber` = "최종권리자번호(특허고객번호)" | **가능** |
+| 보유 권리 역조회 (특허고객번호 → 현재 보유 권리) | **직접 지원하는 API 없음.** `getAdvancedSearch`의 `applicant`는 "출원인명/특허고객번호"(출원인 기준), `rightHoler`/`regPrivilegeName`은 "등록권자명"(문서상 명칭만 예시) | **부분 가능 (대안 필요, §4)** |
+| 권리 상태 | 검색 결과 `registerStatus`(공개·등록·거절·무효·소멸·취하·포기), `registrationRightInfo`의 `expirationDate`·`terminationDate`·`terminationCauseName` | **가능** |
+| 권리 이전 정보 | `registrationRightHolderV2Info`(순위별 권리자·의무자, 순위관련자코드), `RightHolderService/rightHolderInfo`(순위관련자 특허고객번호), `RightTransferService/*` | **가능** |
+| 공동소유 | 최종권리자 복수 반환 여부 | 미검증(문서상 단일/복수 명시 없음) |
+| 질권 | `registrationInformationV2`(searchCode=20901 권리란): 서류명·등록목적·주말유무(말소)·`pldgCdamtCont`(질권채권액)·`pldgExptnDt`·`pldgSpcntMtr`, 순위관련자(질권자) | **가능 추정**, 실제 질권 서류명 값은 미검증 |
+| 기술정보 (명칭·요약·IPC·CPC·청구항) | 검색 결과에 명칭·IPC·초록 포함. `getBibliographyDetailInfoSearch`에 IPC·초록·청구항 포함. CPC는 `patentCpcInfo` | **가능** |
+| 상표정보 (상품류·지정상품·유사군) | 검색 결과 `classificationCode`, `trademarkDesignationGoodstInfo`, `trademarkSimilarityCodeInfo` | **가능** |
+| 디자인정보 (물품명·분류) | 검색 결과 `articleName`, `designMainClassification`, `getCreativeSummaryInfo`(창작의 요점) | **가능** |
+
+## 4. 핵심 판단: 특허고객번호 기반 보유 권리 역조회
+
+**결론: "특허고객번호를 넣으면 현재 보유 등록 권리 전체를 돌려주는" API는 없다.** 다음 두 단계를 조합하는 대안을 제안한다.
+
+1. **후보 수집** (페이지당 최대 500건)
+   - 특허·실용: `getAdvancedSearch?applicant={특허고객번호}&lastvalue=R` ∪ `getAdvancedSearch?rightHoler={권리자명}&lastvalue=R`
+   - 상표: `getAdvancedSearch?applicantName={특허고객번호}&registration=true(나머지 상태 false)` ∪ `regPrivilegeName={권리자명}`
+   - 디자인: `getAdvancedSearch?applicantName={특허고객번호}&registration=true` ∪ `regPrivilegeName={권리자명}`
+2. **현재 권리자 검증** — 후보 각각을 `RegistrationService/registrationInfo`(등록번호)로 조회하여
+   - 최종권리자 특허고객번호 = 확정 고객번호인지
+   - 소멸일자·존속기간 만료 여부, 질권 순위 정보
+   를 확인하고, 일치하는 유효 권리만 "전체 보유 권리"로 집계한다.
+
+한계(화면·엑셀에 명시 예정):
+- 양수받은 권리는 `rightHoler`(명칭 검색)로만 찾을 수 있어, 명칭 표기가 다르면 누락될 수 있다 → **완전성 보장 불가** 표시.
+- 검색 인덱스의 `applicant`·`rightHoler`가 현재 권리자를 반영하는지 여부는 **실제 Key로 검증 필요**.
+- 법인·사업자등록번호 → 특허고객번호 API(`CorpBsApplicantService`)는 존재하나, 지시서 §2.6에 따라 사용하지 않는다.
+- 대안(범위 외): 등록사항 BULK 데이터(권리자) 구매 후 로컬 색인.
+
+## 5. 호출량 추정 (무료 월 1,000회와 비교)
+
+N = 제출 권리 수, M = 역조회 후보 수, P = 검색 페이지 수(500건 단위)
+
+| 단계 | 호출 수 |
+|---|---|
+| 개별 권리 조회 (등록번호 입력) | N × 1 (`registrationInfo`) |
+| 출원번호 입력 → 등록번호 확인 | 출원번호 입력 건 × 1 (검색) |
+| 후보 수집 | 권리 종류 × 2 검색 × P |
+| 현재 권리자 검증 | M × 1 |
+| 청구항(유사도 15% 항목, 선택) | (N + M) × 1 |
+| CPC(선택) | (N + M) × 1 |
+
+예: 특허만, N=20(등록번호), M=150 → 약 20 + 2 + 150 = **172회**, 청구항 포함 시 약 **342회**. 무료 계정이면 한 달에 2~5회 분석이 한계이므로, 실사용에는 유료 전환 또는 호출 예산 표시·상한 기능이 필요하다(화면에 예상 호출 수와 진행 중 사용량을 표시할 계획).
+
+## 6. 중계기 오퍼레이션 매핑표 (초안)
+
+브라우저는 `/api/kipris/{op}`만 호출한다. 업스트림은 모두 `https://plus.kipris.or.kr`. Key 파라미터는 중계기만 붙이며 브라우저가 보내면 거부한다.
+
+| op (중계기) | 업스트림 경로 | Key 파라미터 | 허용 파라미터 |
+|---|---|---|---|
+| `reg.info` | `/openapi/rest/RegistrationService/registrationInfo` | accessKey | registrationNumber |
+| `reg.lastRightHolder` | `/openapi/rest/RegistrationService/registrationLastRightHolderInfo` | accessKey | registrationNumber |
+| `reg.rightHolderV2` | `/openapi/rest/RegistrationService/registrationRightHolderV2Info` | accessKey | registrationNumber |
+| `reg.infoV2` | `/openapi/rest/RegistrationService/registrationInformationV2` | accessKey | registrationNumber, searchCode(20901~20904) |
+| `rightHolder.info` | `/openapi/rest/RightHolderService/rightHolderInfo` | accessKey | registrationNumber |
+| `patent.search` | `/kipo-api/kipi/patUtiModInfoSearchSevice/getAdvancedSearch` | ServiceKey | applicationNumber, registerNumber, applicant, rightHoler, patent, utility, lastvalue, pageNo, numOfRows, sortSpec, descSort |
+| `patent.biblio` | `/kipo-api/kipi/patUtiModInfoSearchSevice/getBibliographyDetailInfoSearch` | ServiceKey | applicationNumber |
+| `patent.cpc` | `/openapi/rest/patUtiModInfoSearchSevice/patentCpcInfo` | accessKey | applicationNumber |
+| `patent.claim` | `/openapi/rest/patUtiModInfoSearchSevice/patentClaimInfo` | accessKey | applicationNumber |
+| `trademark.search` | `/kipo-api/kipi/trademarkInfoSearchService/getAdvancedSearch` | ServiceKey | applicationNumber, registerNumber, applicantName, regPrivilegeName, application, registration, refused, expiration, withdrawal, publication, cancel, abandonment, pageNo, numOfRows, sortSpec, descSort |
+| `trademark.goods` | `/openapi/rest/trademarkInfoSearchService/trademarkDesignationGoodstInfo` | accessKey | applicationNumber |
+| `trademark.simcode` | `/openapi/rest/trademarkInfoSearchService/trademarkSimilarityCodeInfo` | accessKey | applicationNumber |
+| `design.search` | `/kipo-api/kipi/designInfoSearchService/getAdvancedSearch` | ServiceKey | applicationNumber, registrationNumber, applicantName, regPrivilegeName, open, rejection, destroy, cancle, notice, registration, invalid, abandonment, pageNo, numOfRows, sortSpec, descSort |
+| `design.biblio` | `/kipo-api/kipi/designInfoSearchService/getBibliographyDetailInfoSearch` | ServiceKey | applicationNumber |
+
+주의: 각 경로는 공식 샘플 URL과 대조했다. 실제 동작은 실제 Key로 최종 확인한다. 디자인 상태 플래그 철자(`cancle`)는 공식 문서 표기 그대로다.
+
+## 7. 번호 체계 (문서 예시 기준)
+
+| 구분 | 형식 | 예 |
+|---|---|---|
+| 출원번호 | 13자리: 권리코드 2 + 연도 4 + 일련번호 7 | 특허 `10`, 실용 `20`, 디자인 `30`, 상표 `40` (예: 1020050050026) |
+| 등록번호 | 13자리: 권리코드 2 + 등록번호 7 + `0000` | 2000642310000, 4007360880000 |
+| 특허고객번호 | 12자리 숫자 | 219990043221 |
+
+## 8. 실제 Key로 확인해야 할 항목 (미검증)
+
+1. 정상 응답·결과 없음·한도 초과 시의 resultCode/resultMsg
+2. `applicant={특허고객번호}` 검색이 동작하는지, 양도한 권리가 포함되는지
+3. `rightHoler={권리자명}` 결과가 현재 권리자 기준인지
+4. 공동소유 권리에서 `registrationLastRightHolderInfo`가 복수 권리자를 반환하는지
+5. 질권 설정 권리의 `registrationInformationV2` 권리란 서류명·말소 표시 값
+6. 상표·디자인 검색 결과의 필드 구성(신 체계 실제 응답)

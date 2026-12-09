@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- IP Portfolio Validator (project specific) ----
+# PyInstaller spec for this project IS tracked
+!packaging/ipv.spec
+# Real API responses / live fixtures may contain personal data (never commit)
+tests/fixtures_live/
+live_output/
+# Any local key files
+*.key
+kipris_key*.txt
+# Exported analysis results
+*.xlsx
+!tests/fixtures/**/*.xlsx
+# Playwright artifacts
+test-results/
+playwright-report/
