@@ -141,7 +141,7 @@ N = 제출 권리 수, M = 후보(고객번호 검색 결과) 수, K = 미제출
 | `trademark.simcode` | `/openapi/rest/trademarkInfoSearchService/trademarkSimilarityCodeInfo` | accessKey | applicationNumber | 예비(화면 미사용, 가짜 서버·테스트 지원) |
 | `design.search` | `/kipo-api/kipi/designInfoSearchService/getAdvancedSearch` | ServiceKey | applicationNumber, registrationNumber, applicantName, 상태 8종(open, rejection, destroy, cancle, notice, registration, invalid, abandonment), 유형 3종(etc, part, simi), pageNo, numOfRows, sortSpec, descSort | 번호 조회·명칭, 고객번호 후보 검색 |
 
-파라미터 형식 검사: 13자리 번호(`^\d{13}$`), 특허고객번호 12자리, 불리언 `true|false`, `lastvalue` 한 글자(A·C·F·G·I·J·R 또는 빈 값), `pageNo` 1~99999, `numOfRows` 1~500, 중복 파라미터 거부. 각 경로는 공식 샘플 URL과 대조했다. 실제 Key로 응답 구조까지 실측한 것은 `reg.info`·`patent.search`·`patent.biblio`·`trademark.search`·`design.search`이고, `patent.cpc`·`patent.claim`·`trademark.goods`는 공식 명세의 필드명으로 구현해 가짜 서버로만 시험했다(§8 미검증). 디자인 상태 플래그 철자(`cancle`)는 공식 문서 표기 그대로다.
+파라미터 형식 검사: 13자리 번호(`^\d{13}$`), 특허고객번호 12자리, 불리언 `true|false`, `lastvalue` 한 글자(A·C·F·G·I·J·R 또는 빈 값), `pageNo` 1~99999, `numOfRows` 1~500, 중복 파라미터 거부. 각 경로는 공식 샘플 URL과 대조했다. 허용 목록 10개 오퍼레이션 모두 실제 Key로 응답을 받아 해석까지 확인했다(실측, 2026-12-11 전체 흐름 시험: `patent.cpc`·`patent.claim` 26/26건, `trademark.goods` 3/3건 자료 확보 — TEST_REPORT.md §4). 디자인 상태 플래그 철자(`cancle`)는 공식 문서 표기 그대로다.
 
 Phase 0 초안에 있던 `reg.rightHolderV2`·`reg.infoV2`·`rightHolder.info`·`design.biblio`와 `rightHoler`·`regPrivilegeName`(등록권자명) 파라미터는 화면에서 쓰지 않으므로(사용자 결정: 고객번호 검색만 사용) 허용 목록에서 뺐다.
 
@@ -167,8 +167,7 @@ Phase 0 초안에 있던 `reg.rightHolderV2`·`reg.infoV2`·`rightHolder.info`·
 | 항목 | 상태 | 영향과 처리 |
 |---|---|---|
 | 한도 초과 시 resultCode/resultMsg | 미검증(공식 표 없음, 일부러 한도를 넘기는 시험은 하지 않음) | HTTP 429면 중계기가 `QUOTA_EXCEEDED`, 본문 결과코드면 resultMsg 원문을 `KIPRIS_{코드}`로 표시하고 '조회 실패(미검증)'로 남김. 재조회 가능 |
-| 상표·디자인 고객번호 검색이 특허와 같은 출원인 기준인지 | 미검증(특허만 실측) | 같은 한계를 가정하고 화면·엑셀에 '양수받은 권리 누락 가능'을 공통 안내 |
-| `patent.cpc`·`patent.claim`·`trademark.goods` 실제 응답의 세부 구조 | 미검증(공식 명세의 필드명 기준으로 구현, 가짜 서버로만 시험) | 해석 실패 시 해당 항목을 '자료 없음'으로 두고 가중치 재정규화. 실제 API 테스트(승인 후)에서 확인 예정 |
+| 상표·디자인 고객번호 검색이 특허와 같은 출원인 기준인지 | 미검증(특허만 비교 실측. 상표·디자인은 검색·조회 동작만 실측) | 같은 한계를 가정하고 화면·엑셀에 '양수받은 권리 누락 가능'을 공통 안내 |
 | KIPRIS 웹 상세 화면 링크 형식 | 미검증(공식 딥링크 형식 미확인) | 결과 화면·엑셀에 링크 열을 두지 않음(번호 복사 버튼 제공) |
 | 데이터 기준일 | API 응답에 기준일 필드 없음 | 엑셀에 '확인 불가'와 공식 갱신주기(등록사항 주 단위, 공보 일 단위)를 표시 |
 | 호출 IP·도메인 등록 요구 | 문서에 요구 없음, 국외 IP에서도 응답(실측) | 해당 없음 |

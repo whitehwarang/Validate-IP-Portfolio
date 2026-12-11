@@ -32,7 +32,7 @@ LLM 연계(향후): 설정 영역은 비활성이며 Key 입력란은 입력 불
 
 | 점검 | 결과 | 근거 |
 |---|---|---|
-| 보안 시나리오 28~32(다른 출처, 토큰, Host 변조, 허용 목록 외 요청, Key 노출) | 통과 | `python -m pytest -q`(77건 통과), E2E 4건 통과 — TEST_REPORT.md |
+| 보안 시나리오 28~32(다른 출처, 토큰, Host 변조, 허용 목록 외 요청, Key 노출) | 통과 | `python -m pytest -q`(79건 통과), E2E 4건 통과 — TEST_REPORT.md |
 | Key 검색: 추적 파일·git 이력 전체·Linux 시험 빌드 산출물 | 0건 | `python tools/release_check.py --history --extra <dist>` (환경변수 값으로 검색, 값은 출력하지 않음. 가짜 Key를 심은 파일로 검출 동작도 확인) |
 | 콘솔·응답·화면 소스에 Key | 미노출 | `test_key_never_in_responses_or_console`, E2E(화면 소스에 입력 Key 없음, 종료 후 콘솔 출력 검사), `smoke_test.py`(실행 파일 콘솔) |
 | index.html 외부 리소스 참조 | 0건 | `release_check.py`(XLSX XML 네임스페이스 식별자만 존재, 불러오지 않음) |
