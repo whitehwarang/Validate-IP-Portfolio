@@ -116,7 +116,12 @@ def leftover_processes(binary: str) -> list[str]:
                              capture_output=True, text=True, errors="replace", timeout=30).stdout
         return [l for l in out.splitlines() if l.lower().startswith(f'"{name.lower()}"')]
     out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True, errors="replace", timeout=30).stdout
-    return [l for l in out.splitlines() if os.path.abspath(binary) in l or f"/{name} " in l]
+    found = []
+    for l in out.splitlines()[1:]:
+        parts = l.split(None, 2)
+        if len(parts) >= 2 and os.path.basename(parts[1]) == name:  # 실행 파일 자신만(명령줄 문자열 포함은 제외)
+            found.append(l)
+    return found
 
 
 def step(msg: str) -> None:
