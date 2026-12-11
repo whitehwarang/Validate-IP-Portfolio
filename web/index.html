@@ -31,6 +31,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 18px 20px 60px; }
 .banner.bad { background: var(--bad-weak); border-color: #f1bab6; color: var(--bad); }
 section.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 16px; }
 section.card > h2 { font-size: 15px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+section.card > h2 .grow { flex: 1; }
 section.card > h2 .step { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; align-items: center; justify-content: center; font-size: 12px; }
 section.card.disabled > h2 .step { background: #9aa3b2; }
 section.card .body { padding: 14px 16px; }
@@ -76,6 +77,25 @@ code { background: #eef1f6; padding: 1px 5px; border-radius: 4px; font-family: C
 .progress .plabel { min-width: 220px; font-size: 12px; color: var(--muted); }
 .flag { display: inline-block; font-size: 11px; padding: 0 6px; margin: 1px 2px 1px 0; border-radius: 4px; background: var(--info-weak); border: 1px solid var(--line); white-space: nowrap; }
 tr.sel td { background: var(--brand-weak); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.cards .kpi { border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 6px; padding: 8px 12px; background: #fff; }
+.cards .kpi b { display: block; font-size: 22px; }
+.cards .kpi.bad { border-left-color: var(--bad); } .cards .kpi.warn { border-left-color: #e0a100; } .cards .kpi.ok { border-left-color: var(--ok); }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 2px solid var(--line); margin: 12px 0 6px; }
+.tabs button { border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; background: #f3f5f9; }
+.tabs button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+.tablewrap.tall { max-height: 620px; }
+table.grid th.sortable { cursor: pointer; }
+table.grid th.sortable:after { content: " ↕"; color: #9aa3b2; font-weight: 400; }
+table.grid th.asc:after { content: " ↑"; color: var(--brand); } table.grid th.desc:after { content: " ↓"; color: var(--brand); }
+table.grid .stick1, table.grid .stick2 { position: sticky; background: #fff; z-index: 1; }
+table.grid th.stick1, table.grid th.stick2 { background: #f3f5f9; z-index: 3; }
+table.grid .stick1 { left: 0; min-width: 48px; } table.grid .stick2 { left: 48px; box-shadow: 1px 0 0 var(--line); }
+table.grid tr.detail td { background: #fafbfd; }
+table.grid tr.clickable { cursor: pointer; } table.grid tr.clickable:hover td { background: #f6f8fc; }
+.copy { padding: 0 6px; font-size: 11px; margin-left: 4px; }
+.pager button { padding: 2px 10px; }
+meter { width: 140px; height: 12px; }
 footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }
 </style>
 </head>
@@ -83,11 +103,13 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
 <header class="app">
   <div>
     <h1>지식재산권 가치평가 사전검증 시스템</h1>
-    <div class="sub">IP Portfolio Validator · 화면 v<span id="app-version"></span> · 중계기 v__IPV_RELAY_VERSION__</div>
+    <div class="sub">IP Portfolio Validator · 화면 v<span id="app-version"></span> · <span id="relay-version">중계기 v__IPV_RELAY_VERSION__</span></div>
   </div>
   <span id="mode-badge" class="badge mode-mock">확인 중</span>
   <span class="spacer"></span>
   <span id="key-badge" class="badge info">API Key 확인 중</span>
+  <button id="btn-help" type="button">이용 안내</button>
+  <button id="btn-reset" type="button" title="입력과 결과를 모두 지웁니다(API Key는 유지)">전체 초기화</button>
   <button id="btn-shutdown" type="button" title="로컬 중계기를 종료합니다">프로그램 종료</button>
 </header>
 <main>
@@ -96,6 +118,19 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
     실제 조회는 프로그램(IPPortfolioValidator.exe)을 실행해 열린 화면에서 하세요.
   </div>
   <div id="relay-banner" class="banner bad hidden"></div>
+  <section class="card hidden" id="sec-help">
+    <h2>이용 안내 <span class="grow"></span><button id="btn-help-close" type="button">닫기</button></h2>
+    <div class="body small">
+      <ol>
+        <li>1단계에서 KIPRIS Plus API Key를 등록하고 [연결 테스트]로 확인합니다(환경변수 <code>KIPRIS_API_KEY</code>로 미리 넣을 수 있음).</li>
+        <li>2단계에 의뢰인이 제출한 출원·등록번호를 붙여넣거나 CSV·XLSX 파일을 선택하고 [번호 확인]을 누릅니다. 출원/등록 구분이 모호한 번호는 유형을 직접 고릅니다.</li>
+        <li>3단계에서 제출 권리의 등록사항을 조회해 현재 권리자를 집계하고, 대표 권리자의 특허고객번호를 확정합니다. 같은 명칭이라도 자동으로 합치지 않으며, 같은 권리자임을 확인한 경우에만 여러 번호를 함께 선택합니다.</li>
+        <li>4단계에서 권리 종류와 공동소유 조건을 고르고 [후보 건수 확인] → 예상 호출 수 확인 → [전체 확인 시작]을 누릅니다. 후보 전체의 현재 권리자를 권리별로 확인합니다(초당 50회 이하).</li>
+        <li>5단계에서 결과를 확인하고 엑셀로 내려받습니다. 실패한 건만 다시 조회할 수 있습니다.</li>
+      </ol>
+      <p>주의: 이 결과는 공식 등록원부 확인을 대체하지 않습니다. 특허고객번호 검색은 출원인 기준이라 양수받은 권리는 미제출 목록에서 빠질 수 있습니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가로 표시합니다.</p>
+    </div>
+  </section>
 
   <section class="card" id="sec-key">
     <h2><span class="step">1</span>KIPRIS Plus 연결</h2>
@@ -155,10 +190,16 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
       <div id="collect-who" class="row"></div>
       <div class="row">
         <span class="lbl">대상 권리</span>
+        <label><input type="checkbox" id="kind-all"> 전체</label>
         <label><input type="checkbox" class="kind-chk" value="patent" checked> 특허</label>
-        <label><input type="checkbox" class="kind-chk" value="utility" checked> 실용신안</label>
-        <label><input type="checkbox" class="kind-chk" value="trademark" checked> 상표</label>
-        <label><input type="checkbox" class="kind-chk" value="design" checked> 디자인</label>
+        <label><input type="checkbox" class="kind-chk" value="utility"> 실용신안</label>
+        <label><input type="checkbox" class="kind-chk" value="trademark"> 상표</label>
+        <label><input type="checkbox" class="kind-chk" value="design"> 디자인</label>
+      </div>
+      <div class="row">
+        <span class="lbl">공동소유</span>
+        <label><input type="radio" name="co-own" value="include" checked> 공동소유 권리 포함</label>
+        <label><input type="radio" name="co-own" value="sole"> 단독소유 권리만</label>
         <span class="grow"></span>
         <button id="btn-count" type="button" class="primary" disabled>후보 건수 확인</button>
       </div>
@@ -179,13 +220,24 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
     <div class="body">
       <div id="result-empty" class="muted">4단계까지 마치면 결과가 표시됩니다.</div>
       <div id="result-box" class="hidden">
-        <div id="result-stats" class="stats"></div>
+        <div id="result-cards" class="cards"></div>
+        <div id="result-sub" class="stats"></div>
         <div id="result-notes" class="msg show warn"></div>
-        <div class="row"><b>제출 권리</b><span class="grow"></span><label class="small">분류 <select id="result-filter"><option value="">전체</option></select></label></div>
-        <div id="result-table" class="tablewrap"></div>
-        <div class="row"><b>미제출 보유 권리</b> <span id="unsub-count" class="muted small"></span></div>
-        <div id="unsub-table" class="tablewrap"></div>
-        <details class="help"><summary>후보 중 현재 다른 권리자에게 있는 권리 · 확인 실패</summary><div id="other-table" class="tablewrap"></div></details>
+        <div class="row">
+          <button id="btn-retry" type="button" class="hidden">실패 건만 다시 조회</button>
+          <span class="grow"></span>
+          <button id="btn-xlsx" type="button" class="primary">엑셀 다운로드</button>
+        </div>
+        <div id="xlsx-msg" class="msg"></div>
+        <div class="tabs" id="result-tabs" role="tablist"></div>
+        <div class="row">
+          <input id="tbl-search" type="text" class="grow" placeholder="키워드 검색(번호·명칭·권리자·사유)">
+          <label class="small">권리 종류 <select id="tbl-kind"><option value="">전체</option><option value="patent">특허</option><option value="utility">실용신안</option><option value="trademark">상표</option><option value="design">디자인</option></select></label>
+          <label class="small">검증 결과 <select id="tbl-cat"><option value="">전체</option></select></label>
+          <span id="tbl-count" class="small muted"></span>
+        </div>
+        <div id="result-table" class="tablewrap tall"></div>
+        <div id="tbl-pager" class="row pager"></div>
       </div>
     </div>
   </section>
@@ -919,9 +971,12 @@ E.CAT = {
   OTHER_OWNER: { code: 'OTHER_OWNER', label: '타인 소유', level: 'bad' },
   CHECK: { code: 'CHECK', label: '확인 필요', level: 'warn' },
   OK: { code: 'OK', label: '정상', level: 'ok' },
+  SCOPE: { code: 'SCOPE', label: '조회 범위 제외', level: 'info' },
   UNSUBMITTED: { code: 'UNSUBMITTED', label: '미제출', level: 'warn' },
 };
-E.CAT_ORDER = ['NUMBER_ERROR', 'FAILED', 'NOT_FOUND', 'STATUS', 'OTHER_OWNER', 'CHECK', 'OK', 'UNSUBMITTED'];
+E.CAT_ORDER = ['NUMBER_ERROR', 'FAILED', 'NOT_FOUND', 'STATUS', 'OTHER_OWNER', 'CHECK', 'OK', 'SCOPE', 'UNSUBMITTED'];
+/** 오류 의심(04 시트·대시보드) */
+E.SUSPECT = ['NUMBER_ERROR', 'NOT_FOUND', 'STATUS', 'OTHER_OWNER'];
 /** 보조 표시(여러 개 가능) */
 E.FLAG = {
   CO_OWNED: '공동소유', PLEDGE: '질권 설정', PLEDGE_RELEASED: '질권 말소 이력', DUPLICATE: '중복 제출',
@@ -1024,26 +1079,36 @@ E.lookupAll = async function (s, entries, onProgress) {
 /** 현재 권리자(특허고객번호) 집계. 유효·조회된 권리만 센다. */
 E.aggregateHolders = function (lookups) {
   const map = new Map();
+  let found = 0;
   lookups.forEach((l) => {
     if (!l || l.__error || !l.ok || !l.reg || !l.reg.found) return;
+    found++;
     const valid = l.state && l.state.state === 'valid';
+    const sole = l.reg.lastHolders.length === 1;
     l.reg.lastHolders.forEach((h) => {
       const key = h.number || ('이름:' + h.name);
-      if (!map.has(key)) map.set(key, { number: h.number, names: new Set(), count: 0, validCount: 0, regNos: [] });
+      if (!map.has(key)) map.set(key, { number: h.number, names: new Set(), count: 0, validCount: 0, sole: 0, joint: 0, regNos: [] });
       const a = map.get(key);
       if (h.name) a.names.add(h.name);
       a.count++; if (valid) a.validCount++;
+      if (sole) a.sole++; else a.joint++;
       a.regNos.push(l.regNo);
     });
   });
-  const list = Array.from(map.values()).map((a) => Object.assign(a, { names: Array.from(a.names) }));
-  list.sort((a, b) => b.validCount - a.validCount || b.count - a.count || (a.number < b.number ? -1 : 1));
-  // 같은 명칭인데 고객번호가 다른 경우 표시
+  const list = Array.from(map.values()).map((a) => Object.assign(a, { names: Array.from(a.names), matchRate: U.pct(a.count, found) }));
+  list.sort((a, b) => b.count - a.count || b.validCount - a.validCount || (a.number < b.number ? -1 : 1));
+  // 대표 권리자 후보: 일치 건수 최다(동률이면 모두 후보로 표시하고 자동 선택하지 않음)
+  const top = list.length ? list[0].count : 0;
+  list.forEach((a) => { a.candidate = a.count === top && top > 0; });
+  const tie = list.filter((a) => a.candidate).length > 1;
+  // 같은 명칭인데 고객번호가 다른 경우 표시(자동 합산하지 않음)
+  const norm = (n) => n.replace(/\s|\(주\)|주식회사|㈜/g, '');
   const byName = new Map();
-  list.forEach((a) => a.names.forEach((n) => { const k = n.replace(/\s|\(주\)|주식회사|㈜/g, ''); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(a.number); }));
+  list.forEach((a) => a.names.forEach((n) => { const k = norm(n); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(a.number); }));
   list.forEach((a) => {
-    a.sameNameNumbers = U.uniq(a.names.flatMap((n) => byName.get(n.replace(/\s|\(주\)|주식회사|㈜/g, '')) || [])).filter((x) => x !== a.number);
+    a.sameNameNumbers = U.uniq(a.names.flatMap((n) => byName.get(norm(n)) || [])).filter((x) => x !== a.number);
   });
+  list.found = found; list.tie = tie;
   return list;
 };
 
@@ -1105,98 +1170,117 @@ E.verifyCandidates = async function (s, items, onProgress) {
 E.holdersOf = (reg) => (reg && reg.found ? reg.lastHolders : []);
 E.isHeldBy = (reg, custSet) => E.holdersOf(reg).some((h) => custSet.has(h.number));
 
+/** 질권 정보 요약: 등록원부 순위 정보가 없으면 '확인 불가' */
+E.pledgeInfo = function (reg) {
+  if (!reg || !reg.found || !reg.ranks || !reg.ranks.length) return { code: 'unknown', label: '확인 불가' };
+  const active = reg.pledges.filter((p) => p.active);
+  if (active.length) return { code: 'active', label: '유효 질권 있음', detail: active.map((p) => `${p.documentName} ${U.fmtDate(p.date)} 질권자 ${p.pledgees.join(', ') || '확인 불가'}`).join('; ') };
+  if (reg.pledges.length) return { code: 'released', label: '말소된 질권만 있음', detail: reg.pledges.map((p) => `${p.documentName} ${U.fmtDate(p.date)} (말소)`).join('; ') };
+  return { code: 'none', label: '질권 기록 없음(등록원부 기준)' };
+};
+
 /**
- * 비교·분류.
- * input: { prep, lookups, custs:[고객번호], repName, candidates(검색 결과 items), verified(verifyCandidates 결과), today }
- * 반환: { rows(제출 권리), unsubmitted(미제출 보유 권리), transferredOut(후보 중 현재 타인 소유), summary }
+ * 비교·분류 (지시서 §9).
+ * input: { prep, lookups, custs, repNames, verified, kinds(조회 범위 권리 종류), soleOnly(단독소유만), search(후보 검색 결과), aborted }
+ * 반환: { rows(제출 권리), unsubmitted(미제출 보유), held(B: 전체 유효 보유), transferredOut, notValid, verifyFailed, scopeExcluded, summary }
  */
 E.compare = function (input) {
   const custSet = new Set(input.custs);
+  const kinds = new Set(input.kinds || E.SEARCH_KINDS);
+  const soleOnly = !!input.soleOnly;
   const norm = (n) => U.str(n).replace(/\s|\(주\)|주식회사|㈜/g, '');
   const repNames = new Set((input.repNames || []).map(norm));
   const rows = [];
   const submittedRegs = new Set();
+  const base = (extra) => Object.assign({
+    source: 'submitted', input: '', occurrences: [], display: '', numType: '', kind: '', kindLabel: '', regNo: '', appNo: '', title: '',
+    flags: [], holders: [], stateLabel: '', reason: '', pledges: [], pledgeInfo: { code: 'unknown', label: '확인 불가' }, coOwned: null,
+    registrationDate: '', applicationDate: '', expirationDate: '', transfers: [], held: false,
+  }, extra);
   // 1) 번호 형식 단계에서 걸린 입력
   (input.prep.problems || []).forEach((p) => {
     const ambiguous = p.status === 'ambiguous' || p.status === 'kind_unknown';
-    rows.push({
-      source: 'submitted', input: p.raw, occurrences: p.occurrences, display: '', kind: '', kindLabel: '', regNo: '', appNo: '', title: '',
-      category: ambiguous ? E.CAT.CHECK : E.CAT.NUMBER_ERROR, flags: [], holders: [], stateLabel: '',
-      reason: p.reason, pledges: [],
-    });
+    rows.push(base({ input: p.raw, occurrences: p.occurrences, category: ambiguous ? E.CAT.CHECK : E.CAT.NUMBER_ERROR, reason: p.reason }));
   });
   // 2) 조회한 제출 권리
   input.lookups.forEach((l, i) => {
     const entry = input.prep.entries[i];
-    const row = {
-      source: 'submitted', input: entry.occurrences.map((o) => o.raw).join(', '), occurrences: entry.occurrences, display: entry.display,
-      numType: entry.numType, kind: entry.kind, kindLabel: entry.kindLabel, regNo: '', appNo: '', title: '', flags: [], holders: [],
-      stateLabel: '', reason: '', pledges: [], registrationDate: '', expirationDate: '',
-    };
+    const row = base({ input: entry.occurrences.map((o) => o.raw).join(', '), occurrences: entry.occurrences, display: entry.display, numType: entry.numType, kind: entry.kind, kindLabel: entry.kindLabel });
     if (entry.occurrences.length > 1) row.flags.push(E.FLAG.DUPLICATE);
     if (entry.warnings.some((w) => /사용자가 번호 유형/.test(w))) row.flags.push(E.FLAG.USER_TYPE);
-    if (!l || l.__error) { row.category = E.CAT.FAILED; row.reason = (l && l.__error && l.__error.message) || '조회하지 못했습니다.'; rows.push(row); return; }
+    rows.push(row);
+    if (!l || l.__error) { row.category = E.CAT.FAILED; row.reason = (l && l.__error && l.__error.message) || '조회하지 못했습니다(취소 또는 중단).'; return; }
     if (!l.ok) {
       row.category = E.CAT.FAILED;
       row.reason = `${(l.error && l.error.message) || '조회 실패'}${l.error && l.error.errorCode ? ` [${l.error.errorCode}]` : ''}`;
-      rows.push(row); return;
+      row.errorCode = l.error && l.error.errorCode;
+      return;
     }
     row.regNo = l.regNo; row.appNo = l.appNo; row.title = l.title;
     row.stateLabel = l.state ? l.state.label : '';
+    if (l.item) row.applicationDate = l.item.applicationDate || '';
     if (l.regNo) submittedRegs.add(l.regNo);
     const st = l.state ? l.state.state : 'notfound';
     if (st === 'notfound') {
       row.category = E.CAT.NOT_FOUND;
       row.reason = entry.numType === 'application' ? 'KIPRIS에서 이 출원번호를 찾지 못했습니다. 번호를 확인하세요.' : '이 등록번호의 등록사항이 없습니다. 번호를 확인하세요.';
-      rows.push(row); return;
+      return;
     }
     if (st === 'unregistered') {
       row.category = E.CAT.STATUS; row.reason = `등록되지 않은 권리입니다(${l.item && l.item.status ? l.item.status : '상태 확인 불가'}). 현재 권리자는 확인할 수 없습니다.`;
-      rows.push(row); return;
+      return;
     }
     const reg = l.reg;
-    row.registrationDate = reg.registrationDate; row.expirationDate = reg.expirationDate;
+    row.registrationDate = reg.registrationDate; row.applicationDate = reg.applicationDate || row.applicationDate; row.expirationDate = reg.expirationDate;
     row.holders = reg.lastHolders.map((h) => ({ number: h.number, name: h.name }));
-    row.pledges = reg.pledges;
+    row.pledges = reg.pledges; row.pledgeInfo = E.pledgeInfo(reg); row.transfers = reg.transfers;
     const held = E.isHeldBy(reg, custSet);
-    const others = reg.lastHolders.filter((h) => !custSet.has(h.number));
-    if (held && others.length) row.flags.push(E.FLAG.CO_OWNED);
-    if (reg.pledges.some((p) => p.active)) row.flags.push(E.FLAG.PLEDGE);
-    if (reg.pledges.some((p) => !p.active)) row.flags.push(E.FLAG.PLEDGE_RELEASED);
+    row.coOwned = reg.lastHolders.length > 1;
+    if (row.coOwned) row.flags.push(E.FLAG.CO_OWNED);
+    if (row.pledgeInfo.code === 'active') row.flags.push(E.FLAG.PLEDGE);
+    if (row.pledgeInfo.code === 'released') row.flags.push(E.FLAG.PLEDGE_RELEASED);
     if (reg.transfers.length && held) row.flags.push(E.FLAG.TRANSFERRED_IN);
-    if (st === 'terminated') { row.category = E.CAT.STATUS; row.reason = `권리가 ${l.state.label} 상태입니다.`; }
-    else if (!held) {
-      const sameName = others.some((h) => repNames.has(norm(h.name)));
-      if (sameName) { row.category = E.CAT.CHECK; row.flags.push(E.FLAG.SAME_NAME); row.reason = '현재 권리자 명칭은 같으나 특허고객번호가 다릅니다. 같은 권리자인지 확인하세요.'; }
-      else { row.category = E.CAT.OTHER_OWNER; row.reason = '현재 권리자가 확정한 대표 권리자가 아닙니다.' + (reg.transfers.length ? ' (권리 이전 기록 있음)' : ''); }
-    } else if (st === 'expired') { row.category = E.CAT.CHECK; row.flags.push(E.FLAG.EXPIRY_PASSED); row.reason = l.state.label; }
-    else if (row.flags.includes(E.FLAG.PLEDGE) || row.flags.includes(E.FLAG.CO_OWNED)) {
-      row.category = E.CAT.CHECK;
-      row.reason = [row.flags.includes(E.FLAG.CO_OWNED) ? '공동소유 권리입니다(지분 정보는 KIPRIS에서 확인 불가).' : '', row.flags.includes(E.FLAG.PLEDGE) ? '유효한 질권이 설정되어 있습니다.' : ''].filter(Boolean).join(' ');
-    } else { row.category = E.CAT.OK; }
-    row._held = held && st === 'valid';
-    rows.push(row);
+    if (st === 'terminated') { row.category = E.CAT.STATUS; row.reason = `권리가 ${l.state.label} 상태입니다.`; return; }
+    if (!held) {
+      const sameName = reg.lastHolders.some((h) => repNames.has(norm(h.name)));
+      if (sameName) { row.category = E.CAT.CHECK; row.flags.push(E.FLAG.SAME_NAME); row.reason = '현재 권리자 명칭은 같으나 특허고객번호가 다릅니다. 같은 권리자인지 확인하세요(자동 합산하지 않음).'; }
+      else { row.category = E.CAT.OTHER_OWNER; row.reason = '현재 권리자가 확정한 대표 권리자와 다릅니다.' + (reg.transfers.length ? ' (권리 이전 기록 있음)' : ''); }
+      return;
+    }
+    if (st === 'expired') { row.category = E.CAT.CHECK; row.flags.push(E.FLAG.EXPIRY_PASSED); row.reason = l.state.label + '. 권리 상태를 확인하세요.'; return; }
+    if (!kinds.has(entry.kind)) { row.category = E.CAT.SCOPE; row.reason = `조회 범위로 선택하지 않은 권리 종류(${entry.kindLabel})입니다. 보유는 확인됐습니다.`; row.held = true; return; }
+    if (soleOnly && row.coOwned) { row.category = E.CAT.SCOPE; row.reason = "'단독소유만' 조건에 따라 공동소유 권리는 조회 범위에서 제외했습니다."; row.held = true; return; }
+    row.category = E.CAT.OK;
+    row.held = true;
+    const notes = [];
+    if (row.coOwned) notes.push('공동소유(지분은 KIPRIS 미제공, 확인 불가)');
+    if (row.pledgeInfo.code === 'active') notes.push('유효 질권 있음');
+    row.reason = notes.join(', ');
   });
-  // 3) 미제출 보유 권리 = 후보 중 현재 권리자 확인된 유효 권리 - 제출 권리
-  const unsubmitted = [], transferredOut = [], verifyFailed = [], notValid = [];
-  (input.verified || []).forEach((v) => {
-    if (!v || v.__error) return;
+  // 3) 후보 확인 결과 → 미제출 보유 / 현재 타인 소유 / 유효하지 않음 / 확인 실패 / 범위 제외
+  const unsubmitted = [], transferredOut = [], verifyFailed = [], notValid = [], scopeExcluded = [];
+  (input.verified || []).forEach((v, i) => {
+    if (!v || v.__error) { const it = input.candidates && input.candidates[i]; if (it && !submittedRegs.has(it.registrationNumber)) verifyFailed.push({ item: it, reason: '확인하지 못했습니다(취소 또는 중단).' }); return; }
     const it = v.item;
     if (submittedRegs.has(it.registrationNumber)) return;
-    if (!v.ok) { verifyFailed.push({ item: it, reason: (v.error && v.error.message) || '조회 실패' }); return; }
-    if (!v.reg.found) { verifyFailed.push({ item: it, reason: '등록사항 없음' }); return; }
-    const held = E.isHeldBy(v.reg, custSet);
-    if (!held) { transferredOut.push({ item: it, holders: v.reg.lastHolders }); return; }
+    if (!v.ok) { verifyFailed.push({ item: it, reason: `${(v.error && v.error.message) || '조회 실패'}${v.error && v.error.errorCode ? ` [${v.error.errorCode}]` : ''}` }); return; }
+    if (!v.reg.found) { verifyFailed.push({ item: it, reason: '등록사항 없음(검색 결과와 불일치)' }); return; }
+    if (!E.isHeldBy(v.reg, custSet)) { transferredOut.push({ item: it, holders: v.reg.lastHolders }); return; }
     if (v.state.state !== 'valid') { notValid.push({ item: it, state: v.state }); return; }
+    const coOwned = v.reg.lastHolders.length > 1;
+    const pledgeInfo = E.pledgeInfo(v.reg);
     const flags = [];
-    if (v.reg.lastHolders.some((h) => !custSet.has(h.number))) flags.push(E.FLAG.CO_OWNED);
-    if (v.reg.pledges.some((p) => p.active)) flags.push(E.FLAG.PLEDGE);
-    unsubmitted.push({
+    if (coOwned) flags.push(E.FLAG.CO_OWNED);
+    if (pledgeInfo.code === 'active') flags.push(E.FLAG.PLEDGE);
+    if (pledgeInfo.code === 'released') flags.push(E.FLAG.PLEDGE_RELEASED);
+    const rec = base({
       source: 'candidate', category: E.CAT.UNSUBMITTED, kind: it.kind, kindLabel: N.KIND_LABEL[it.kind], regNo: it.registrationNumber, appNo: it.applicationNumber || v.reg.applicationNumber,
-      title: it.title || v.reg.title, item: it, holders: v.reg.lastHolders.map((h) => ({ number: h.number, name: h.name })), flags,
-      registrationDate: v.reg.registrationDate, expirationDate: v.reg.expirationDate, stateLabel: v.state.label, pledges: v.reg.pledges,
-      reason: '대표 권리자가 현재 보유한 유효 등록 권리이나 제출 목록에 없습니다.',
+      title: it.title || v.reg.title, item: it, holders: v.reg.lastHolders.map((h) => ({ number: h.number, name: h.name })), flags, coOwned, pledgeInfo, pledges: v.reg.pledges,
+      registrationDate: v.reg.registrationDate, applicationDate: it.applicationDate || v.reg.applicationDate, expirationDate: v.reg.expirationDate, stateLabel: v.state.label, transfers: v.reg.transfers, held: true,
+      reason: '대표 권리자가 현재 보유한 유효 등록 권리이나 제출 목록에 없습니다(의뢰인이 평가 대상을 선별했을 수 있음).',
     });
+    if (soleOnly && coOwned) { rec.category = E.CAT.SCOPE; rec.reason = "'단독소유만' 조건에 따라 제외한 공동소유 권리입니다."; scopeExcluded.push(rec); return; }
+    unsubmitted.push(rec);
   });
   const counts = {};
   E.CAT_ORDER.forEach((c) => { counts[c] = 0; });
@@ -1204,17 +1288,314 @@ E.compare = function (input) {
   counts.UNSUBMITTED = unsubmitted.length;
   const flagCounts = {};
   rows.concat(unsubmitted).forEach((r) => r.flags.forEach((f) => { flagCounts[f] = (flagCounts[f] || 0) + 1; }));
-  const heldSubmitted = rows.filter((r) => r._held).length;
+  const okRows = rows.filter((r) => r.category.code === 'OK');
+  const held = okRows.concat(unsubmitted);
+  // 완전성: 검색 일부 실패·취소·후보 확인 실패·제출 권리 조회 실패가 있으면 불완전
+  const searchErrors = input.search ? input.search.errors.length : 0;
+  const incompleteReasons = [];
+  if (input.aborted) incompleteReasons.push('사용자가 조회를 취소함');
+  if (searchErrors) incompleteReasons.push(`후보 검색 ${searchErrors}건 실패(페이지 일부 누락 가능)`);
+  if (verifyFailed.length) incompleteReasons.push(`후보 ${verifyFailed.length}건 현재 권리자 확인 실패`);
+  if (counts.FAILED) incompleteReasons.push(`제출 권리 ${counts.FAILED}건 조회 실패`);
+  const complete = incompleteReasons.length === 0;
   rows.sort((a, b) => E.CAT_ORDER.indexOf(a.category.code) - E.CAT_ORDER.indexOf(b.category.code));
   return {
-    rows, unsubmitted, transferredOut, verifyFailed, notValid,
+    rows, unsubmitted, held, transferredOut, verifyFailed, notValid, scopeExcluded,
     summary: {
       submittedInputs: input.prep.total, submittedUnique: rows.length, counts, flagCounts,
-      heldSubmitted, heldTotal: heldSubmitted + unsubmitted.length,
-      coverage: U.pct(heldSubmitted, heldSubmitted + unsubmitted.length),
-      verifyFailed: verifyFailed.length, transferredOut: transferredOut.length,
+      okSubmitted: okRows.length, heldTotal: held.length, suspect: E.SUSPECT.reduce((n, k) => n + counts[k], 0),
+      coOwned: held.filter((r) => r.coOwned).length + rows.filter((r) => r.coOwned && r.category.code !== 'OK').length,
+      pledged: rows.concat(unsubmitted).filter((r) => r.pledgeInfo.code === 'active').length,
+      complete, incompleteReasons,
+      // 제출 비율 = 조회 범위 내 정상 제출 / 전체 유효 보유. 불완전하거나 분모 0이면 산출하지 않음(지시서 §12.5)
+      coverage: complete && held.length ? U.pct(okRows.length, held.length) : null,
+      verifyFailed: verifyFailed.length, transferredOut: transferredOut.length, failed: counts.FAILED,
     },
   };
+};
+
+/* ---------------- ZIP (쓰기: 무압축 STORE / 읽기: STORE·DEFLATE) ---------------- */
+const Z = IPV.zip = {};
+Z.CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+Z.crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = Z.CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+/** files: [{name, data:Uint8Array|string}], opts.date: Date, opts.compress(bytes)→deflate-raw bytes(선택, 테스트용) */
+Z.build = function (files, opts) {
+  opts = opts || {};
+  const enc = new TextEncoder();
+  const d = opts.date || new Date();
+  const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const parts = [], central = [];
+  let offset = 0;
+  files.forEach((f) => {
+    const name = enc.encode(f.name);
+    const raw = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+    const crc = Z.crc32(raw);
+    const method = opts.compress ? 8 : 0;
+    const data = opts.compress ? opts.compress(raw) : raw;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, method, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, raw.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, method, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, raw.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  });
+  const cdSize = central.reduce((n, p) => n + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  const all = parts.concat(central, [new Uint8Array(end.buffer)]);
+  const out = new Uint8Array(all.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  all.forEach((p) => { out.set(p, o); o += p.length; });
+  return out;
+};
+Z.inflateRaw = async function (bytes) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 압축된 엑셀 파일 읽기를 지원하지 않습니다. CSV로 저장해 선택하세요.');
+  const ds = new DecompressionStream('deflate-raw');
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+};
+/** ZIP 읽기 → { 이름: Uint8Array } (필요한 이름만 want로 제한 가능) */
+Z.read = async function (bytes, want) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error('엑셀(XLSX) 파일 형식이 아닙니다.');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const out = {};
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('엑셀 파일 구조가 손상되었습니다.');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(bytes.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + elen + clen;
+    if (want && !want(name)) continue;
+    const dstart = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const data = bytes.subarray(dstart, dstart + csize);
+    if (method === 0) out[name] = data;
+    else if (method === 8) out[name] = await Z.inflateRaw(data);
+    else throw new Error('지원하지 않는 압축 방식의 엑셀 파일입니다.');
+  }
+  return out;
+};
+
+/* ---------------- XLSX 쓰기·읽기 ---------------- */
+const XL = IPV.xlsx = {};
+XL.esc = (s) => U.str(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** 외부 입력 문자열이 수식으로 해석되지 않도록 위험 문자로 시작하면 작은따옴표를 붙인다(셀은 모두 문자열 저장). */
+XL.safeText = (v) => { const s = U.str(v); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+XL.colName = (i) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+XL.colIndex = (letters) => letters.split('').reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0) - 1;
+/**
+ * sheets: [{ name, banner?:string, columns:[{h, w}], rows:[[값...]], notes?:[string] }]
+ * 숫자(typeof number)만 숫자 셀, 나머지(번호 포함)는 모두 문자열 셀.
+ */
+XL.write = function (sheets, opts) {
+  opts = opts || {};
+  const files = [];
+  const ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>',
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+    '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
+    sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join(''), '</Types>'].join('');
+  files.push({ name: '[Content_Types].xml', data: ct });
+  files.push({ name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>' });
+  const iso = (opts.date || new Date()).toISOString().replace(/\.\d+Z$/, 'Z');
+  files.push({ name: 'docProps/core.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${XL.esc(opts.title || '')}</dc:title><dc:creator>IP Portfolio Validator</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created></cp:coreProperties>` });
+  const names = sheets.map((sh) => U.str(sh.name).replace(/[\\/?*[\]:]/g, '_').slice(0, 31));
+  files.push({ name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+    + names.map((n, i) => `<sheet name="${XL.esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets>'
+    + '</workbook>' });
+  files.push({ name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+    + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` });
+  // 스타일: 0 기본, 1 머리글(굵게·배경), 2 배너(굵게·빨강), 3 줄바꿈
+  files.push({ name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<fonts count="3"><font><sz val="10"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FFB3261E"/><name val="맑은 고딕"/><family val="3"/></font></fonts>'
+    + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EEF8"/><bgColor indexed="64"/></patternFill></fill></fills>'
+    + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FF9AA3B2"/></bottom><diagonal/></border></borders>'
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    + '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf>'
+    + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
+    + '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+    + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>'
+    + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' });
+  sheets.forEach((sh, i) => {
+    const out = [];
+    let r = 1;
+    const cell = (c, v, style) => {
+      const ref = XL.colName(c) + r;
+      if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${v}</v></c>`;
+      const s = XL.safeText(v);
+      if (s === '') return '';
+      return `<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${XL.esc(s)}</t></is></c>`;
+    };
+    if (sh.banner) { out.push(`<row r="${r}">${cell(0, sh.banner, 2)}</row>`); r++; }
+    const headerRow = r;
+    if (sh.columns.length) { out.push(`<row r="${r}">${sh.columns.map((c, ci) => cell(ci, c.h, 1)).join('')}</row>`); r++; }
+    sh.rows.forEach((row) => { out.push(`<row r="${r}">${row.map((v, ci) => cell(ci, v, sh.columns[ci] && sh.columns[ci].wrap ? 3 : 0)).join('')}</row>`); r++; });
+    (sh.notes || []).forEach((n) => { r++; out.push(`<row r="${r}">${cell(0, n, 0)}</row>`); });
+    const cols = sh.columns.length ? '<cols>' + sh.columns.map((c, ci) => `<col min="${ci + 1}" max="${ci + 1}" width="${c.w || 14}" customWidth="1"/>`).join('') + '</cols>' : '';
+    const pane = sh.columns.length ? `<sheetViews><sheetView workbookViewId="0"${i === 0 ? ' tabSelected="1"' : ''}><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : '';
+    const filter = sh.columns.length && sh.rows.length ? `<autoFilter ref="A${headerRow}:${XL.colName(sh.columns.length - 1)}${headerRow + sh.rows.length}"/>` : '';
+    files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      + pane + cols + '<sheetData>' + out.join('') + '</sheetData>' + filter + '</worksheet>' });
+  });
+  return Z.build(files, { date: opts.date, compress: opts.compress });
+};
+/** 첫 번째 시트를 문자열 2차원 배열로 읽는다(업로드용). */
+XL.readRows = async function (bytes) {
+  const dec = new TextDecoder();
+  const files = await Z.read(bytes, (n) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(n));
+  const wb = files['xl/workbook.xml'];
+  if (!wb) throw new Error('엑셀 통합문서 정보를 찾지 못했습니다.');
+  const wbDoc = X.parse(dec.decode(wb));
+  const first = X.first(wbDoc, 'sheet');
+  if (!first) throw new Error('엑셀 파일에 시트가 없습니다.');
+  const rid = first.attrs['r:id'] || Object.entries(first.attrs).find(([k]) => /:id$/.test(k))?.[1];
+  let target = 'worksheets/sheet1.xml';
+  const rels = files['xl/_rels/workbook.xml.rels'];
+  if (rels && rid) {
+    const rel = X.all(X.parse(dec.decode(rels)), 'Relationship').find((n) => n.attrs.Id === rid);
+    if (rel) target = rel.attrs.Target.replace(/^\/?xl\//, '').replace(/^\//, '');
+  }
+  const sheet = files['xl/' + target];
+  if (!sheet) throw new Error('엑셀 시트 내용을 찾지 못했습니다.');
+  const shared = files['xl/sharedStrings.xml'] ? X.all(X.parse(dec.decode(files['xl/sharedStrings.xml'])), 'si').map((si) => X.all(si, 't').map(X.deep).join('')) : [];
+  const rows = [];
+  X.all(X.parse(dec.decode(sheet)), 'row').forEach((rowNode, ri) => {
+    const rIdx = rowNode.attrs.r ? parseInt(rowNode.attrs.r, 10) - 1 : ri;
+    const row = rows[rIdx] = [];
+    X.kids(rowNode, 'c').forEach((c, ci) => {
+      const m = /^([A-Z]+)/.exec(c.attrs.r || '');
+      const col = m ? XL.colIndex(m[1]) : ci;
+      const t = c.attrs.t || 'n';
+      let v = '';
+      if (t === 's') v = shared[parseInt(X.txt(c, 'v'), 10)] || '';
+      else if (t === 'inlineStr') v = X.all(c, 't').map(X.deep).join('');
+      else if (t === 'n') {
+        const raw = X.txt(c, 'v');
+        const num = Number(raw);
+        // 지수 표기로 저장된 정수(예: 1.0123456700000E+12)는 정수 문자열로 바꾼다.
+        v = raw !== '' && /e/i.test(raw) && Number.isInteger(num) && Math.abs(num) < 2 ** 53 ? String(num) : raw;
+      } else v = X.txt(c, 'v');
+      row[col] = v;
+    });
+  });
+  for (let i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
+  return rows.map((r) => Array.from(r, (x) => (x == null ? '' : x)));
+};
+
+/* ---------------- 엑셀 보고서(10개 시트, 지시서 §13) ---------------- */
+const R = IPV.report = {};
+R.d = (s) => (s ? U.fmtDate(s) : '');
+R.reg = (n) => (n ? N.display('registration', n) : '');
+R.app = (n) => (n ? N.display('application', n) : '');
+R.holderNames = (hs) => (hs || []).map((h) => h.name || '(명칭 확인 불가)').join(', ');
+R.holderNums = (hs) => (hs || []).map((h) => h.number || '확인 불가').join(', ');
+R.yesNo = (v) => (v === true ? '예' : v === false ? '아니오' : '확인 불가');
+R.RIGHT_COLS = [
+  { h: '순번', w: 6 }, { h: '원본 입력값', w: 18 }, { h: '권리 종류', w: 9 }, { h: '출원번호', w: 17 }, { h: '등록번호', w: 13 },
+  { h: '권리 명칭', w: 36, wrap: true }, { h: '현재 권리자', w: 24, wrap: true }, { h: '특허고객번호', w: 15 }, { h: '출원일', w: 11 }, { h: '등록일', w: 11 },
+  { h: '존속기간 만료일', w: 12 }, { h: '권리 상태', w: 18, wrap: true }, { h: '공동소유', w: 8 }, { h: '질권', w: 16 }, { h: '제출 여부', w: 8 },
+  { h: '검증 결과', w: 13 }, { h: '보조 표시', w: 20, wrap: true }, { h: '확인 필요 사유', w: 44, wrap: true },
+];
+R.rightRow = (r, i) => [
+  i + 1, r.input || '', r.kindLabel || '', R.app(r.appNo), R.reg(r.regNo), r.title || '', R.holderNames(r.holders), R.holderNums(r.holders),
+  R.d(r.applicationDate), R.d(r.registrationDate), R.d(r.expirationDate), r.stateLabel || '', r.coOwned == null ? '확인 불가' : R.yesNo(r.coOwned),
+  r.pledgeInfo ? r.pledgeInfo.label : '확인 불가', r.source === 'submitted' ? '제출' : '미제출', r.category.label, (r.flags || []).join(', '), r.reason || '',
+];
+/**
+ * ctx: { result(E.compare 결과 + meta), holders, input(prep), mode, version, settings:{weights, thresholds}, recommend?, selected? }
+ * 반환: XL.write에 넘길 sheets 배열
+ */
+R.buildSheets = function (ctx) {
+  const res = ctx.result, sm = res.summary, meta = res.meta || {};
+  const test = ctx.mode === 'mock';
+  const banner = test ? '※ 테스트 데이터(synthetic_ 가상 데이터)로 만든 결과입니다. 실제 권리·권리자와 무관합니다.' : null;
+  const sheet = (name, columns, rows, notes) => ({ name, banner, columns, rows, notes });
+  const kindsText = (meta.kinds || []).map((k) => N.KIND_LABEL[k]).join(', ');
+  const st = ctx.settings || {};
+  const w = st.weights ? Object.entries(st.weights).map(([k, v]) => `${k} ${v}%`).join(', ') : '유사도 분석 미실행';
+  const th = st.thresholds ? `우선 검토 ${st.thresholds.high}점 이상, 추가 검토 ${st.thresholds.mid}점 이상, 참고 ${st.thresholds.low}점 이상` : '유사도 분석 미실행';
+  const rec = ctx.recommend || null;
+  const recCount = rec ? rec.items.filter((x) => x.grade && x.grade.code !== 'LOW' && x.grade.code !== 'NA').length : null;
+  const at = meta.at ? new Date(meta.at) : new Date();
+  const kv = [
+    ['조회 일시', `${at.getFullYear()}-${U.pad2(at.getMonth() + 1)}-${U.pad2(at.getDate())} ${U.pad2(at.getHours())}:${U.pad2(at.getMinutes())}`],
+    ['프로그램 버전', `화면 v${IPV.VERSION}` + (ctx.relayVersion ? ` / 중계기 v${ctx.relayVersion}` : '')],
+    ['실행 모드', test ? '테스트 데이터(가상)' : '실제 조회(KIPRIS Plus)'],
+    ['데이터 기준일', '확인 불가(KIPRIS Plus 응답에 기준일 미제공. 공식 안내상 등록사항은 주 단위, 공보는 일 단위 갱신)'],
+    ['확정 권리자 명칭', (meta.repNames || []).join(' / ')],
+    ['조회에 사용한 특허고객번호', (meta.custs || []).join(', ')],
+    ['권리 종류 선택 조건', kindsText],
+    ['공동소유 포함 여부', meta.soleOnly ? '단독소유만' : '공동소유 포함'],
+    ['유사도 분석 가중치', w],
+    ['추천 임계값', th],
+    ['전체 조회 완료 여부', sm.complete ? '완료' : '미완료 — ' + sm.incompleteReasons.join('; ')],
+    ['KIPRIS 호출 수(세션 누계)', meta.calls == null ? '' : meta.calls],
+    ['', ''],
+    ['제출 권리 건수(입력)', sm.submittedInputs], ['제출 권리 건수(중복 제외)', sm.submittedUnique],
+    ['정상 제출 권리', sm.okSubmitted], ['오류 의심 권리', sm.suspect], ['전체 유효 보유 권리(조회 범위)', sm.heldTotal],
+    ['미제출 보유 권리', sm.counts.UNSUBMITTED], ['추가 평가 추천 권리', recCount == null ? '유사도 분석 미실행' : recCount],
+    ['공동소유 권리', sm.coOwned], ['질권 설정 확인', sm.pledged], ['확인 필요', sm.counts.CHECK], ['조회 실패', sm.counts.FAILED],
+    ['조회 범위 제외', sm.counts.SCOPE],
+    ['제출 비율(정상 제출 ÷ 전체 유효 보유)', sm.coverage == null ? '산출하지 않음(' + (sm.complete ? '분모 0' : '조회 미완료') + ')' : sm.coverage + '%'],
+  ];
+  const notes = [
+    '이 결과는 KIPRIS Plus API 응답을 바탕으로 한 사전검증 자료이며 공식 등록원부 확인을 대체하지 않습니다.',
+    '현재 권리자는 등록사항의 최종권리자 기준입니다. 공동소유 지분은 KIPRIS Plus에서 제공하지 않아 확인 불가입니다.',
+    '미제출 권리는 특허고객번호(출원인 기준) 검색으로 수집했으므로 양수받은 권리는 빠졌을 수 있습니다. 미제출 자체를 의뢰인의 과실로 보지 않습니다.',
+    '대표 권리자 일치율은 단순한 권리자 일치 비율이며 통계적 확률이나 AI 신뢰도가 아닙니다.',
+    '유사도 점수와 추천 임계값은 초기 설정값으로 실제 가치평가 데이터로 검증된 기준이 아니며, 경제적 가치·권리범위·침해·담보 적격성을 뜻하지 않습니다.',
+  ];
+  const sheets = [];
+  sheets.push(sheet('01_검증요약', [{ h: '항목', w: 34 }, { h: '값', w: 90, wrap: true }], kv, notes));
+  const confirmed = new Set(meta.custs || []);
+  sheets.push(sheet('02_대표권리자', [{ h: '특허고객번호', w: 15 }, { h: '권리자 명칭', w: 30, wrap: true }, { h: '일치 건수', w: 9 }, { h: '유효 권리', w: 9 }, { h: '단독소유', w: 9 }, { h: '공동소유', w: 9 }, { h: '일치율(%)', w: 9 }, { h: '대표 후보', w: 9 }, { h: '확정', w: 7 }, { h: '비고', w: 40, wrap: true }],
+    (ctx.holders || []).map((a) => [a.number || '확인 불가', a.names.join(' / '), a.count, a.validCount, a.sole, a.joint, a.matchRate == null ? '' : a.matchRate, a.candidate ? '후보' + ((ctx.holders || {}).tie ? '(동률)' : '') : '', confirmed.has(a.number) ? '확정' : '', a.sameNameNumbers && a.sameNameNumbers.length ? '같은 명칭의 다른 고객번호: ' + a.sameNameNumbers.join(', ') : '']),
+    ['일치 건수: 제출 권리 중 해당 고객번호가 현재 권리자로 확인된 건수(공동소유 포함). 일치율 = 일치 건수 ÷ 등록사항을 확인한 제출 권리 수.']));
+  sheets.push(sheet('03_제출권리', R.RIGHT_COLS, res.rows.map(R.rightRow)));
+  sheets.push(sheet('04_오류의심', R.RIGHT_COLS, res.rows.filter((r) => E.SUSPECT.includes(r.category.code)).map(R.rightRow)));
+  sheets.push(sheet('05_전체보유권리', R.RIGHT_COLS, res.held.map(R.rightRow), [sm.complete ? '조회 범위 내 유효 등록 권리(정상 제출 + 미제출 보유).' : '전체 조회가 완료되지 않아 이 목록은 불완전할 수 있습니다: ' + sm.incompleteReasons.join('; ')]));
+  sheets.push(sheet('06_미제출권리', R.RIGHT_COLS, res.unsubmitted.map(R.rightRow)));
+  const recCols = [{ h: '추천 순위', w: 8 }, { h: '종류', w: 8 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 36, wrap: true }, { h: '유사도 점수', w: 9 }, { h: '추천 등급', w: 11 },
+    { h: '가장 유사한 제출 권리', w: 30, wrap: true }, { h: '평균 유사도', w: 9 }, { h: '상위 3개 제출 권리', w: 40, wrap: true }, { h: '일치 분류', w: 22, wrap: true }, { h: '공통 키워드', w: 26, wrap: true },
+    { h: '항목별 유사도', w: 34, wrap: true }, { h: '데이터 충족률(%)', w: 10 }, { h: '추천 사유', w: 50, wrap: true }];
+  const recRow = (x, i) => [x.rank || i + 1, x.kindLabel, R.reg(x.regNo), x.title, x.score == null ? '분석 불가' : x.score, x.grade ? x.grade.label : '',
+    x.best ? `${R.reg(x.best.regNo)} ${x.best.title}` : '', x.avg == null ? '' : x.avg, (x.top3 || []).map((t) => `${R.reg(t.regNo)}(${t.score})`).join(', '),
+    (x.commonClasses || []).join(', '), (x.keywords || []).join(', '), x.partsText || '', x.coverage == null ? '' : x.coverage, (x.reasons || []).join(' ')];
+  sheets.push(sheet('07_연관권리추천', recCols, rec ? rec.items.map(recRow) : [], rec ? rec.notes : ['유사도 분석을 실행하지 않았습니다.']));
+  const sel = rec ? rec.items.filter((x) => ctx.selected && ctx.selected.has(x.regNo)) : [];
+  sheets.push(sheet('08_추가평가검토', recCols, sel.map(recRow), [sel.length ? '사용자가 추가 평가 검토 대상으로 선택한 권리입니다.' : '선택한 추가 평가 검토 대상이 없습니다.']));
+  const rel = res.rows.concat(res.unsubmitted, res.scopeExcluded || []).filter((r) => r.coOwned || (r.pledges && r.pledges.length) || (r.transfers && r.transfers.length));
+  sheets.push(sheet('09_권리관계', [{ h: '제출 여부', w: 8 }, { h: '종류', w: 8 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 34, wrap: true }, { h: '현재 권리자(공동권리자)', w: 36, wrap: true }, { h: '특허고객번호', w: 28 },
+    { h: '지분', w: 8 }, { h: '질권 상태', w: 18 }, { h: '질권 상세(종류·일자·질권자)', w: 50, wrap: true }, { h: '권리 이전 이력', w: 40, wrap: true }],
+    rel.map((r) => [r.source === 'submitted' ? '제출' : '미제출', r.kindLabel, R.reg(r.regNo), r.title, R.holderNames(r.holders), R.holderNums(r.holders), '확인 불가',
+      r.pledgeInfo ? r.pledgeInfo.label : '확인 불가', r.pledgeInfo && r.pledgeInfo.detail ? r.pledgeInfo.detail : '',
+      (r.transfers || []).map((t) => `${R.d(t.date)} ${t.documentName}${t.cause ? '(' + t.cause + ')' : ''}`).join('; ')]),
+    ['지분: KIPRIS Plus 등록사항 API에 지분 항목이 없어 확인 불가.', '질권 정보는 등록원부 순위 정보 기준이며, 순위 정보가 없으면 확인 불가로 표시합니다.']));
+  const errRows = [];
+  res.rows.filter((r) => ['FAILED', 'CHECK'].includes(r.category.code)).forEach((r) => errRows.push(['제출 권리', r.category.label, r.input, R.reg(r.regNo), r.title || '', r.reason]));
+  (res.verifyFailed || []).forEach((x) => errRows.push(['후보 확인', '조회 실패(미검증)', '', R.reg(x.item.registrationNumber), x.item.title || '', x.reason]));
+  (meta.searchErrors || []).forEach((e) => errRows.push(['후보 검색', '조회 실패(미검증)', `${e.cust} ${N.KIND_LABEL[e.kind]} ${e.page}쪽`, '', '', `${e.error.message || ''} [${e.error.errorCode || ''}]`]));
+  (res.notValid || []).forEach((x) => errRows.push(['후보 확인', '유효하지 않음(집계 제외)', '', R.reg(x.item.registrationNumber), x.item.title || '', x.state.label]));
+  sheets.push(sheet('10_조회오류', [{ h: '단계', w: 10 }, { h: '구분', w: 20 }, { h: '입력·대상', w: 26 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 30, wrap: true }, { h: '사유(인증정보 제외)', w: 60, wrap: true }], errRows));
+  return sheets;
+};
+R.fileName = (ctx) => {
+  const at = new Date();
+  const name = ((ctx.result.meta && ctx.result.meta.repNames && ctx.result.meta.repNames[0]) || '결과').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
+  return `${ctx.mode === 'mock' ? '[테스트데이터]_' : ''}IP사전검증_${name}_${U.today(at)}.xlsx`;
 };
 
 root.IPV = IPV;
@@ -1263,6 +1644,7 @@ function renderMode() {
   const b = $('mode-badge');
   if (STANDALONE) {
     b.className = 'badge mode-mock'; b.textContent = '테스트 모드 · 가상 데이터';
+    $('relay-version').textContent = '중계기 없음';
     $('mock-banner').classList.remove('hidden');
     $('btn-sample').classList.remove('hidden');
     document.title = '[테스트 모드] ' + document.title;
@@ -1420,16 +1802,23 @@ const appDisp = (n) => (n ? IPV.num.display('application', n) : '');
 const flagsEl = (flags) => h('span', {}, (flags || []).map((f) => h('span', { class: 'flag' }, f)));
 const holdersText = (hs) => (hs || []).map((x) => `${x.name || '(명칭 없음)'} (${x.number || '번호 확인 불가'})`).join(', ');
 function table(headers, rows) {
-  return h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, headers.map((t) => h('th', {}, t)))), h('tbody', {}, rows));
+  return h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, headers.map((t) => (t instanceof Node ? t : h('th', {}, t))))), h('tbody', {}, rows));
 }
-function catBadge(cat) { return h('span', { class: 'badge ' + (cat.level === 'ok' ? 'ok' : cat.level === 'warn' ? 'warn' : 'bad') }, cat.label); }
+function catBadge(cat) { return h('span', { class: 'badge ' + ({ ok: 'ok', warn: 'warn', info: 'info' }[cat.level] || 'bad') }, cat.label); }
+function copyBtn(text) {
+  return h('button', { type: 'button', class: 'copy', title: '번호 복사', onclick: async (ev) => {
+    ev.stopPropagation();
+    try { await navigator.clipboard.writeText(text); ev.target.textContent = '복사됨'; } catch (_) { ev.target.textContent = '복사 실패'; }
+    setTimeout(() => { ev.target.textContent = '복사'; }, 1200);
+  } }, '복사');
+}
 
 /* ---------------- 3단계: 제출 권리 조회 ---------------- */
 function resetAfterInput() {
   state.session = null; state.lookups = null; state.holders = null; state.custs = null; state.first = null; state.result = null;
   ['holder-box', 'count-box', 'result-box'].forEach((id) => $(id).classList.add('hidden'));
   $('result-empty').classList.remove('hidden');
-  ['sec-collect', 'sec-result'].forEach((id) => enable(id, false));
+  ['sec-collect', 'sec-result', 'sec-extra'].forEach((id) => enable(id, false));
   $('btn-count').disabled = true;
   hideMsg('lookup-msg'); hideMsg('collect-msg');
 }
@@ -1447,10 +1836,17 @@ function afterParse(prep) {
       + (prep.counts.needsChoice ? ` 유형 선택이 필요한 ${prep.counts.needsChoice}건은 '확인 필요'로 남깁니다.` : '')
     : '조회할 수 있는 번호가 없습니다.';
 }
+const FATAL = /^(KIPRIS_30|KEY_MISSING|RELAY_UNREACHABLE|TOKEN_INVALID|TLS_ERROR|PROXY_ERROR|QUOTA_EXCEEDED)$/;
+async function runLookups(pg) {
+  const s = state.session, prep = state.input;
+  const lookups = await E.lookupAll(s, prep.entries, (d, t) => pg && pg.set(d, t, `${d} / ${t}건 조회 (호출 ${s.calls}회)`));
+  state.lookups = lookups;
+  return lookups;
+}
 $('btn-lookup').addEventListener('click', async () => {
   const prep = state.input;
   if (!prep || !prep.entries.length) return;
-  if (!STANDALONE && state.health && !state.health.keySet) { showMsg('lookup-msg', 'warn', 'API Key를 먼저 등록하세요(1단계).'); return; }
+  if (!STANDALONE && state.health && state.health.ok !== false && !state.health.keySet) { showMsg('lookup-msg', 'warn', 'API Key를 먼저 등록하세요(1단계).'); return; }
   resetAfterInput();
   enable('sec-holder', true);
   const s = state.session = new E.Session(transport, {});
@@ -1459,38 +1855,43 @@ $('btn-lookup').addEventListener('click', async () => {
   pg.start(prep.entries.length, '제출 권리 조회 중...');
   $('btn-lookup').disabled = true;
   try {
-    const lookups = await E.lookupAll(s, prep.entries, (d, t) => pg.set(d, t, `${d} / ${t}건 조회 (호출 ${s.calls}회)`));
-    state.lookups = lookups;
+    const lookups = await runLookups(pg);
     const failed = lookups.filter((l) => !l || l.__error || !l.ok).length;
-    const msg = `조회 완료: ${prep.entries.length}건, 호출 ${s.calls}회.` + (failed ? ` 조회하지 못한 ${failed}건은 '조회 실패(미검증)'로 표시됩니다.` : '') + (lookups.aborted ? ' 사용자가 취소했습니다.' : '');
-    showMsg('lookup-msg', failed || lookups.aborted ? 'warn' : 'ok', msg);
-    const fatal = lookups.find((l) => l && l.ok === false && l.error && /^(KIPRIS_30|KEY_MISSING|RELAY_UNREACHABLE|TLS_ERROR|PROXY_ERROR)$/.test(l.error.errorCode));
-    if (fatal) showMsg('lookup-msg', 'bad', msg + '\n' + fatal.error.message + ` [${fatal.error.errorCode}]`);
+    let msg = `조회 완료: ${prep.entries.length}건, 호출 ${s.calls}회.` + (failed ? ` 조회하지 못한 ${failed}건은 '조회 실패(미검증)'로 표시됩니다.` : '') + (lookups.aborted ? ' 사용자가 취소했습니다.' : '');
+    const fatal = lookups.find((l) => l && l.ok === false && l.error && FATAL.test(l.error.errorCode));
+    if (fatal) msg += '\n' + fatal.error.message + ` [${fatal.error.errorCode}]`;
+    showMsg('lookup-msg', fatal ? 'bad' : failed || lookups.aborted ? 'warn' : 'ok', msg);
     renderHolders(E.aggregateHolders(lookups));
   } finally { pg.done(); $('btn-lookup').disabled = false; refreshHealth(); }
 });
 function renderHolders(list) {
   state.holders = list;
   if (!list.length) { showMsg('lookup-msg', 'warn', '현재 권리자를 확인한 권리가 없습니다. 번호와 조회 결과를 확인하세요.'); return; }
-  const top = list[0];
-  const rows = list.map((a, i) => {
-    const chk = h('input', { type: 'checkbox', class: 'holder-chk', value: a.number });
-    chk.checked = i === 0 || (a.validCount === top.validCount && a.number === top.number);
+  const rows = list.map((a) => {
+    const chk = h('input', { type: 'checkbox', class: 'holder-chk', value: a.number, 'aria-label': '대표 권리자로 선택' });
+    chk.checked = a.candidate && !list.tie; // 동률이면 자동 선택하지 않는다.
+    const meter = h('meter', { min: '0', max: '100', value: String(a.matchRate || 0), title: `일치율 ${a.matchRate}%` });
     const tr = h('tr', { class: chk.checked ? 'sel' : '' },
       h('td', {}, chk), h('td', { class: 'num' }, a.number || '확인 불가'), h('td', {}, a.names.join(' / ')),
-      h('td', {}, String(a.validCount)), h('td', {}, String(a.count)),
-      h('td', { class: 'small' }, a.sameNameNumbers.length ? `같은 명칭의 다른 고객번호: ${a.sameNameNumbers.join(', ')}` : ''));
+      h('td', {}, String(a.count)), h('td', {}, String(a.sole)), h('td', {}, String(a.joint)),
+      h('td', {}, meter, ' ', a.matchRate == null ? '' : a.matchRate + '%'),
+      h('td', {}, a.candidate ? h('span', { class: 'badge ' + (list.tie ? 'warn' : 'ok') }, list.tie ? '후보(동률)' : '후보') : ''),
+      h('td', { class: 'small' }, a.sameNameNumbers.length ? `같은 명칭의 다른 고객번호: ${a.sameNameNumbers.join(', ')} (자동 합산하지 않음)` : ''));
     chk.addEventListener('change', () => tr.classList.toggle('sel', chk.checked));
     return tr;
   });
-  $('holder-table').replaceChildren(table(['선택', '특허고객번호', '현재 권리자 명칭', '유효 권리 수', '조회 권리 수', '비고'], rows));
+  $('holder-table').replaceChildren(table(['선택', '특허고객번호', '현재 권리자 명칭', '일치 건수', '단독소유', '공동소유', '일치율', '대표 후보', '비고'], rows));
   $('holder-box').classList.remove('hidden');
+  const notes = [`등록사항을 확인한 제출 권리 ${list.found}건 기준. 일치율은 단순한 권리자 일치 비율이며 통계적 확률이나 AI 신뢰도가 아닙니다.`];
+  if (list.tie) notes.push('대표 권리자 후보가 동률입니다. 직접 선택하세요.');
+  if (list.found === 1) notes.push('현재 권리자를 확인한 제출 권리가 1건뿐입니다. 대표 권리자 판단에 유의하세요.');
+  showMsg('lookup-msg', list.tie || list.found === 1 ? 'warn' : $('lookup-msg').classList.contains('bad') ? 'bad' : 'ok', $('lookup-msg').textContent + '\n' + notes.join('\n'));
 }
 $('btn-confirm-holder').addEventListener('click', () => {
   const custs = Array.from(document.querySelectorAll('.holder-chk')).filter((c) => c.checked && c.value).map((c) => c.value);
   if (!custs.length) { showMsg('lookup-msg', 'warn', '대표 권리자의 특허고객번호를 하나 이상 선택하세요.'); return; }
   state.custs = custs;
-  state.repNames = state.holders.filter((a) => custs.includes(a.number)).flatMap((a) => a.names);
+  state.repNames = U.uniq(state.holders.filter((a) => custs.includes(a.number)).flatMap((a) => a.names));
   enable('sec-collect', true);
   $('btn-count').disabled = false;
   $('collect-who').replaceChildren(h('span', { class: 'lbl' }, '대표 권리자'), h('span', {}, state.repNames.join(' / ') + ' — ' + custs.join(', ')));
@@ -1499,7 +1900,11 @@ $('btn-confirm-holder').addEventListener('click', () => {
 });
 
 /* ---------------- 4단계: 후보 건수 확인 → 전체 확인 ---------------- */
-const selectedKinds = () => Array.from(document.querySelectorAll('.kind-chk')).filter((c) => c.checked).map((c) => c.value);
+const kindChks = () => Array.from(document.querySelectorAll('.kind-chk'));
+const selectedKinds = () => kindChks().filter((c) => c.checked).map((c) => c.value);
+const soleOnly = () => document.querySelector('input[name="co-own"]:checked').value === 'sole';
+$('kind-all').addEventListener('change', (ev) => { kindChks().forEach((c) => { c.checked = ev.target.checked; }); $('count-box').classList.add('hidden'); });
+kindChks().forEach((c) => c.addEventListener('change', () => { $('kind-all').checked = kindChks().every((x) => x.checked); $('count-box').classList.add('hidden'); }));
 $('btn-count').addEventListener('click', async () => {
   const kinds = selectedKinds();
   if (!kinds.length) { showMsg('collect-msg', 'warn', '대상 권리를 하나 이상 선택하세요.'); return; }
@@ -1525,6 +1930,20 @@ $('btn-count').addEventListener('click', async () => {
     $('count-box').classList.remove('hidden');
   } finally { pg.done(); $('btn-count').disabled = false; }
 });
+/** 4단계 전체 실행(캐시 사용: 다시 실행하면 실패했던 요청만 실제로 나간다) */
+async function runVerify(pg) {
+  const s = state.session;
+  pg.start(1, '후보 목록 수집 중...');
+  const all = await E.searchCandidates(s, state.custs, state.kinds, { onProgress: (d, t) => pg.set(d, t, `후보 검색 ${d} / ${t} (호출 ${s.calls}회)`) });
+  pg.start(all.items.length, '현재 권리자 확인 중...');
+  const verified = await E.verifyCandidates(s, all.items, (d, t) => pg.set(d, t, `현재 권리자 확인 ${d} / ${t} (누적 호출 ${s.calls}회)`));
+  state.all = all; state.verified = verified;
+  const aborted = !!(all.aborted || verified.aborted || (state.lookups && state.lookups.aborted));
+  const cmp = E.compare({ prep: state.input, lookups: state.lookups, custs: state.custs, repNames: state.repNames, verified, candidates: all.items, search: all, kinds: state.kinds, soleOnly: soleOnly(), aborted, today: s.today });
+  cmp.meta = { calls: s.calls, cacheHits: s.cacheHits, aborted, searchErrors: all.errors, kinds: state.kinds.slice(), soleOnly: soleOnly(), custs: state.custs.slice(), repNames: state.repNames.slice(), mode: transport.mode, at: new Date() };
+  state.result = cmp;
+  return { all, cmp };
+}
 $('btn-verify').addEventListener('click', async () => {
   const s = state.session;
   s.newJob();
@@ -1532,60 +1951,172 @@ $('btn-verify').addEventListener('click', async () => {
   const pg = progress('verify-progress');
   pg.onCancel(() => s.cancel());
   try {
-    pg.start(1, '후보 목록 수집 중...');
-    const all = await E.searchCandidates(s, state.custs, state.kinds, { onProgress: (d, t) => pg.set(d, t, `후보 검색 ${d} / ${t} (호출 ${s.calls}회)`) });
-    pg.start(all.items.length, '현재 권리자 확인 중...');
-    const verified = await E.verifyCandidates(s, all.items, (d, t) => pg.set(d, t, `현재 권리자 확인 ${d} / ${t} (누적 호출 ${s.calls}회)`));
-    state.all = all; state.verified = verified;
-    const cmp = E.compare({ prep: state.input, lookups: state.lookups, custs: state.custs, repNames: state.repNames, verified, today: s.today });
-    cmp.meta = { calls: s.calls, cacheHits: s.cacheHits, aborted: !!(all.aborted || verified.aborted), searchErrors: all.errors.length, kinds: state.kinds.slice(), custs: state.custs.slice(), repNames: state.repNames.slice(), mode: transport.mode, at: new Date() };
-    state.result = cmp;
+    const { all, cmp } = await runVerify(pg);
     showMsg('collect-msg', cmp.meta.aborted ? 'warn' : 'ok', `완료: 후보 ${all.items.length}건 확인, 누적 호출 ${s.calls}회(재사용 ${s.cacheHits}회).` + (cmp.meta.aborted ? ' 취소되어 일부 후보는 확인하지 못했습니다(미검증).' : ''));
     renderResult(cmp);
   } finally { pg.done(); $('btn-verify').disabled = false; $('btn-count').disabled = false; refreshHealth(); }
 });
+$('btn-retry').addEventListener('click', async () => {
+  const s = state.session;
+  s.newJob();
+  const before = s.calls;
+  $('btn-retry').disabled = true;
+  const pg = progress('verify-progress');
+  pg.onCancel(() => s.cancel());
+  try {
+    pg.start(state.input.entries.length, '실패한 제출 권리 다시 조회 중...');
+    await runLookups(pg);
+    const { cmp } = await runVerify(pg);
+    showMsg('collect-msg', cmp.summary.complete ? 'ok' : 'warn', `다시 조회: 새 호출 ${s.calls - before}회. ` + (cmp.summary.complete ? '모든 조회를 마쳤습니다.' : '아직 미완료: ' + cmp.summary.incompleteReasons.join('; ')));
+    renderResult(cmp);
+  } finally { pg.done(); $('btn-retry').disabled = false; refreshHealth(); }
+});
 
 /* ---------------- 5단계: 결과 ---------------- */
+const TABS = [
+  { key: 'all', label: '전체 결과', rows: (c) => c.rows.concat(c.unsubmitted) },
+  { key: 'ok', label: '정상 제출 권리', rows: (c) => c.rows.filter((r) => r.category.code === 'OK') },
+  { key: 'suspect', label: '오류 의심 권리', rows: (c) => c.rows.filter((r) => E.SUSPECT.includes(r.category.code)) },
+  { key: 'unsub', label: '미제출 보유 권리', rows: (c) => c.unsubmitted },
+  { key: 'rec', label: '추가 평가 추천 권리', rows: (c) => (state.recommend ? c.unsubmitted.filter((r) => state.recommend.byReg[r.regNo] && ['HIGH', 'MID'].includes(state.recommend.byReg[r.regNo].grade.code)) : []) },
+  { key: 'rel', label: '공동소유·질권 설정 권리', rows: (c) => c.rows.concat(c.unsubmitted).filter((r) => r.coOwned || r.pledgeInfo.code === 'active') },
+  { key: 'chk', label: '확인 필요 및 조회 실패', rows: (c) => c.rows.filter((r) => ['CHECK', 'FAILED'].includes(r.category.code)) },
+];
+const COLS = [
+  { key: 'seq', label: '순번', cls: 'stick1', v: (r, i) => i + 1 },
+  { key: 'input', label: '원본 입력값', cls: 'stick2 num', v: (r) => r.input || '' },
+  { key: 'kind', label: '권리 종류', v: (r) => r.kindLabel || '' },
+  { key: 'app', label: '출원번호', cls: 'num', v: (r) => appDisp(r.appNo) },
+  { key: 'reg', label: '등록번호', cls: 'num', v: (r) => regDisp(r.regNo), copy: (r) => r.regNo && regDisp(r.regNo) },
+  { key: 'title', label: '권리 명칭', v: (r) => r.title || '' },
+  { key: 'holder', label: '현재 권리자', cls: 'small', v: (r) => (r.holders || []).map((x) => x.name).join(', ') },
+  { key: 'cust', label: '특허고객번호', cls: 'num small', v: (r) => (r.holders || []).map((x) => x.number).join(', ') },
+  { key: 'appDate', label: '출원일', cls: 'num', v: (r) => U.fmtDate(r.applicationDate) },
+  { key: 'regDate', label: '등록일', cls: 'num', v: (r) => U.fmtDate(r.registrationDate) },
+  { key: 'state', label: '권리 상태', cls: 'small', v: (r) => r.stateLabel || '' },
+  { key: 'co', label: '공동소유', v: (r) => (r.coOwned == null ? '확인 불가' : r.coOwned ? '예' : '아니오') },
+  { key: 'pledge', label: '질권', cls: 'small', v: (r) => (r.pledgeInfo ? r.pledgeInfo.label : '확인 불가') },
+  { key: 'sub', label: '제출 여부', v: (r) => (r.source === 'submitted' ? '제출' : '미제출') },
+  { key: 'cat', label: '검증 결과', v: (r) => r.category.label, el: (r) => catBadge(r.category) },
+  { key: 'reason', label: '확인 필요 사유', cls: 'small', v: (r) => r.reason || '', el: (r) => h('span', {}, flagsEl(r.flags), ' ', r.reason || '') },
+];
+const view = { tab: 'all', sort: null, dir: 1, page: 0, size: 100, open: new Set() };
+function kpi(label, v, cls) { return h('div', { class: 'kpi' + (cls ? ' ' + cls : '') }, h('b', {}, v), label); }
 function renderResult(cmp) {
-  enable('sec-result', true);
+  enable('sec-result', true); enable('sec-extra', true);
   $('result-empty').classList.add('hidden');
   $('result-box').classList.remove('hidden');
-  const c = cmp.summary.counts;
-  const stat = (label, v, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('b', {}, v), label);
-  $('result-stats').replaceChildren(
-    stat('제출(고유)', cmp.summary.submittedUnique), stat('정상', c.OK), stat('확인 필요', c.CHECK), stat('타인 소유', c.OTHER_OWNER),
-    stat('권리 상태 이상', c.STATUS), stat('번호 오류·조회 없음', c.NUMBER_ERROR + c.NOT_FOUND), stat('조회 실패', c.FAILED), stat('미제출 보유', c.UNSUBMITTED),
-    stat('제출 비율', cmp.summary.coverage == null ? '확인 불가' : cmp.summary.coverage + '%'));
+  const sm = cmp.summary, c = sm.counts;
+  const recN = state.recommend ? state.recommend.items.filter((x) => ['HIGH', 'MID'].includes(x.grade.code)).length : null;
+  $('result-cards').replaceChildren(
+    kpi('제출 권리', sm.submittedUnique), kpi('정상 제출 권리', sm.okSubmitted, 'ok'), kpi('오류 의심 권리', sm.suspect, sm.suspect ? 'bad' : ''),
+    kpi('전체 유효 보유 권리', sm.complete ? sm.heldTotal : sm.heldTotal + ' (불완전)'), kpi('미제출 보유 권리', c.UNSUBMITTED, c.UNSUBMITTED ? 'warn' : ''),
+    kpi('추가 평가 추천', recN == null ? '분석 전' : recN));
+  const stat = (label, v) => h('div', { class: 'stat' }, h('b', {}, v), label);
+  $('result-sub').replaceChildren(stat('공동소유', sm.coOwned), stat('질권 설정 확인', sm.pledged), stat('확인 필요', c.CHECK), stat('조회 실패', c.FAILED), stat('조회 범위 제외', c.SCOPE),
+    stat('제출 비율', sm.coverage == null ? '산출 안 함' : sm.coverage + '%'), stat('API 조회', sm.complete ? '완료' : '미완료'));
   const notes = [
-    '현재 권리자는 등록원부(등록사항)의 최종권리자 기준입니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가입니다.',
-    '미제출 목록은 특허고객번호(출원인 기준) 검색 결과에서 만들었으므로, 대표 권리자가 양수받은 권리는 빠졌을 수 있습니다.',
+    '현재 권리자는 등록원부(등록사항)의 최종권리자 기준이며, 이 결과는 공식 등록원부 확인을 대체하지 않습니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가입니다.',
+    '미제출 목록은 특허고객번호(출원인 기준) 검색 결과로 만들었으므로 대표 권리자가 양수받은 권리는 빠졌을 수 있습니다. 미제출 자체를 의뢰인의 과실로 보지 않습니다.',
   ];
   if (cmp.meta && cmp.meta.mode === 'mock') notes.unshift('테스트 데이터(synthetic_)로 만든 결과입니다. 실제 권리와 무관합니다.');
-  if (cmp.meta && cmp.meta.aborted) notes.push('조회가 취소되어 일부 항목은 미검증입니다.');
-  if (cmp.summary.verifyFailed) notes.push(`후보 ${cmp.summary.verifyFailed}건은 현재 권리자를 확인하지 못했습니다(미검증).`);
+  if (!sm.complete) notes.push('전체 조회 미완료: ' + sm.incompleteReasons.join('; ') + '. 제출 비율은 산출하지 않습니다.');
   $('result-notes').textContent = notes.map((n) => '· ' + n).join('\n');
-  const sel = $('result-filter');
-  sel.replaceChildren(h('option', { value: '' }, '전체'), ...E.CAT_ORDER.filter((k) => k !== 'UNSUBMITTED' && c[k]).map((k) => h('option', { value: k }, `${E.CAT[k].label} (${c[k]})`)));
-  sel.onchange = () => renderRows(cmp, sel.value);
-  renderRows(cmp, '');
-  $('unsub-count').textContent = `${cmp.unsubmitted.length}건`;
-  $('unsub-table').replaceChildren(table(['분류', '종류', '등록번호', '출원번호', '명칭', '현재 권리자', '표시', '비고'], cmp.unsubmitted.map((r) => h('tr', {},
-    h('td', {}, catBadge(r.category)), h('td', {}, r.kindLabel), h('td', { class: 'num' }, regDisp(r.regNo)), h('td', { class: 'num' }, appDisp(r.appNo)),
-    h('td', {}, r.title), h('td', { class: 'small' }, holdersText(r.holders)), h('td', {}, flagsEl(r.flags)), h('td', { class: 'small' }, r.reason)))));
-  $('other-table').replaceChildren(table(['구분', '종류', '등록번호', '명칭', '현재 권리자·사유'], [
-    ...cmp.transferredOut.map((x) => h('tr', {}, h('td', {}, '현재 다른 권리자'), h('td', {}, IPV.num.KIND_LABEL[x.item.kind]), h('td', { class: 'num' }, regDisp(x.item.registrationNumber)), h('td', {}, x.item.title), h('td', { class: 'small' }, holdersText(x.holders)))),
-    ...cmp.notValid.map((x) => h('tr', {}, h('td', {}, '유효하지 않음'), h('td', {}, IPV.num.KIND_LABEL[x.item.kind]), h('td', { class: 'num' }, regDisp(x.item.registrationNumber)), h('td', {}, x.item.title), h('td', { class: 'small' }, x.state.label))),
-    ...cmp.verifyFailed.map((x) => h('tr', {}, h('td', {}, '확인 실패(미검증)'), h('td', {}, IPV.num.KIND_LABEL[x.item.kind]), h('td', { class: 'num' }, regDisp(x.item.registrationNumber)), h('td', {}, x.item.title), h('td', { class: 'small' }, x.reason))),
-  ]));
-  enable('sec-extra', true);
+  $('btn-retry').classList.toggle('hidden', sm.complete);
+  $('tbl-cat').replaceChildren(h('option', { value: '' }, '전체'), ...E.CAT_ORDER.filter((k) => c[k]).map((k) => h('option', { value: k }, `${E.CAT[k].label} (${c[k]})`)));
+  $('result-tabs').replaceChildren(...TABS.map((t) => {
+    const n = t.rows(cmp).length;
+    return h('button', { type: 'button', role: 'tab', class: view.tab === t.key ? 'active' : '', onclick: () => { view.tab = t.key; view.page = 0; renderResult(cmp); } }, `${t.label} (${n})`);
+  }));
+  renderTable(cmp);
 }
-function renderRows(cmp, filter) {
-  const rows = cmp.rows.filter((r) => !filter || r.category.code === filter).map((r) => h('tr', {},
-    h('td', {}, catBadge(r.category)), h('td', { class: 'num' }, r.input), h('td', {}, r.kindLabel || ''),
-    h('td', { class: 'num' }, regDisp(r.regNo)), h('td', { class: 'num' }, appDisp(r.appNo)), h('td', {}, r.title || ''),
-    h('td', { class: 'small' }, holdersText(r.holders)), h('td', { class: 'small' }, r.stateLabel || ''), h('td', {}, flagsEl(r.flags)), h('td', { class: 'small' }, r.reason || '')));
-  $('result-table').replaceChildren(table(['분류', '입력값', '종류', '등록번호', '출원번호', '명칭', '현재 권리자', '권리 상태', '표시', '사유'], rows));
+function currentRows(cmp) {
+  const tab = TABS.find((t) => t.key === view.tab) || TABS[0];
+  const q = $('tbl-search').value.trim().toLowerCase();
+  const kind = $('tbl-kind').value, cat = $('tbl-cat').value;
+  let rows = tab.rows(cmp).filter((r) => (!kind || r.kind === kind) && (!cat || r.category.code === cat));
+  if (q) rows = rows.filter((r) => [r.input, r.regNo, r.appNo, regDisp(r.regNo), appDisp(r.appNo), r.title, r.reason, r.stateLabel, (r.flags || []).join(' '), holdersText(r.holders), r.pledgeInfo ? r.pledgeInfo.label + ' ' + (r.pledgeInfo.detail || '') : ''].join(' ').toLowerCase().includes(q));
+  if (view.sort) {
+    const col = COLS.find((x) => x.key === view.sort);
+    rows = rows.slice().sort((a, b) => String(col.v(a, 0)).localeCompare(String(col.v(b, 0)), 'ko', { numeric: true }) * view.dir);
+  }
+  return rows;
 }
+function renderTable(cmp) {
+  const rows = currentRows(cmp);
+  const pages = Math.max(1, Math.ceil(rows.length / view.size));
+  view.page = Math.min(view.page, pages - 1);
+  const slice = rows.slice(view.page * view.size, (view.page + 1) * view.size);
+  const head = COLS.map((col) => h('th', { class: 'sortable ' + (col.cls ? col.cls.split(' ').filter((x) => /^stick/.test(x)).join(' ') : '') + (view.sort === col.key ? (view.dir > 0 ? ' asc' : ' desc') : ''),
+    onclick: () => { if (col.key === 'seq') { view.sort = null; } else if (view.sort === col.key) view.dir = -view.dir; else { view.sort = col.key; view.dir = 1; } renderTable(cmp); } }, col.label));
+  const body = [];
+  slice.forEach((r, i) => {
+    const idx = view.page * view.size + i;
+    const key = (r.source || '') + ':' + (r.regNo || r.input) + ':' + idx;
+    const tr = h('tr', { class: 'clickable', title: '눌러서 상세정보 펼치기' }, COLS.map((col) => h('td', { class: col.cls || '' }, col.el ? col.el(r) : col.v(r, idx), col.copy && col.copy(r) ? copyBtn(col.copy(r)) : null)));
+    tr.addEventListener('click', () => { if (view.open.has(key)) view.open.delete(key); else view.open.add(key); renderTable(cmp); });
+    body.push(tr);
+    if (view.open.has(key)) body.push(h('tr', { class: 'detail' }, h('td', { colspan: String(COLS.length) }, detailOf(r))));
+  });
+  $('result-table').replaceChildren(table(head, body));
+  $('tbl-count').textContent = `${rows.length}건`;
+  const pager = $('tbl-pager');
+  pager.replaceChildren();
+  if (pages > 1) {
+    pager.append(h('button', { type: 'button', disabled: view.page === 0, onclick: () => { view.page--; renderTable(cmp); } }, '이전'),
+      h('span', { class: 'small' }, ` ${view.page + 1} / ${pages} 쪽 `),
+      h('button', { type: 'button', disabled: view.page >= pages - 1, onclick: () => { view.page++; renderTable(cmp); } }, '다음'));
+  }
+}
+function detailOf(r) {
+  const kv = (k, v) => [h('b', {}, k), h('span', {}, v || '확인 불가')];
+  return h('div', { class: 'kv small' },
+    kv('현재 권리자', holdersText(r.holders)),
+    kv('공동소유 지분', r.coOwned ? '확인 불가(KIPRIS 미제공)' : r.coOwned === false ? '해당 없음(단독소유)' : '확인 불가'),
+    kv('질권', r.pledgeInfo ? r.pledgeInfo.label + (r.pledgeInfo.detail ? ' — ' + r.pledgeInfo.detail : '') : ''),
+    kv('권리 이전 이력', (r.transfers || []).length ? r.transfers.map((t) => `${U.fmtDate(t.date)} ${t.documentName}${t.cause ? '(' + t.cause + ')' : ''}`).join('; ') : '등록원부상 이전 기록 없음'),
+    kv('존속기간 만료일', U.fmtDate(r.expirationDate)),
+    kv('입력 위치', (r.occurrences || []).map((o) => `${o.source || ''} ${o.row ? o.row + '행' : ''}`.trim()).join(', ') || '(검색으로 찾은 권리)'),
+    kv('보조 표시', (r.flags || []).join(', ') || '없음'));
+}
+['tbl-search', 'tbl-kind', 'tbl-cat'].forEach((id) => $(id).addEventListener(id === 'tbl-search' ? 'input' : 'change', () => { view.page = 0; if (state.result) renderTable(state.result); }));
+
+/* ---------------- 엑셀 다운로드 ---------------- */
+function reportCtx() {
+  return {
+    result: state.result, holders: state.holders, mode: transport.mode, relayVersion: STANDALONE ? '' : '__IPV_RELAY_VERSION__',
+    settings: state.recommend ? state.recommend.settings : null, recommend: state.recommend || null, selected: state.selectedRec || new Set(),
+  };
+}
+function downloadBytes(bytes, name) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = h('a', { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+$('btn-xlsx').addEventListener('click', () => {
+  try {
+    const ctx = reportCtx();
+    const bytes = IPV.xlsx.write(IPV.report.buildSheets(ctx), { title: '지식재산권 가치평가 사전검증 결과' });
+    downloadBytes(bytes, IPV.report.fileName(ctx));
+    showMsg('xlsx-msg', 'ok', '엑셀 파일을 만들었습니다(10개 시트). 브라우저의 다운로드 폴더를 확인하세요.');
+  } catch (e) { console.error('[IPV] 엑셀 생성 실패', e && e.name); showMsg('xlsx-msg', 'bad', '엑셀 파일을 만들지 못했습니다: ' + (e && e.message ? e.message : String(e))); }
+});
+
+/* ---------------- 상단바: 이용 안내·전체 초기화 ---------------- */
+$('btn-help').addEventListener('click', () => { $('sec-help').classList.toggle('hidden'); });
+$('btn-help-close').addEventListener('click', () => { $('sec-help').classList.add('hidden'); });
+$('btn-reset').addEventListener('click', async () => {
+  if (!window.confirm('입력한 번호와 조회 결과를 모두 지울까요? (API Key는 그대로 둡니다)')) return;
+  if (state.session) await state.session.cancel();
+  $('num-input').value = ''; state.fileItems = null; state.resolve = {}; state.input = null; state.recommend = null; state.selectedRec = null;
+  resetAfterInput();
+  enable('sec-holder', false); $('btn-lookup').disabled = true;
+  $('lookup-estimate').textContent = '2단계에서 번호를 확인하면 조회할 수 있습니다.';
+  ['input-stats', 'input-table'].forEach((id) => $(id).classList.add('hidden'));
+  hideMsg('input-msg');
+  window.scrollTo(0, 0);
+});
 
 /* ---------------- 시작 ---------------- */
 renderMode();

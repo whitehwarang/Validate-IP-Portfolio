@@ -41,28 +41,44 @@ async function fullFlow(page, sampleText) {
   const firstHolder = await page.textContent('#holder-table tbody tr:first-child td:nth-child(2)');
   assert.equal(firstHolder.trim(), '120999900001');
   await page.click('#btn-confirm-holder');
+  await page.check('#kind-all');
   await page.click('#btn-count');
   await page.waitForSelector('#count-box:not(.hidden)', { timeout: 20000 });
   assert.match(await page.textContent('#estimate-msg'), /후보 14건/);
   await page.click('#btn-verify');
   await page.waitForSelector('#result-box:not(.hidden)', { timeout: 30000 });
-  const stats = await page.textContent('#result-stats');
-  assert.match(stats, /5\s*미제출 보유/, stats);
-  const unsub = await page.$$eval('#unsub-table tbody tr', (t) => t.length);
-  assert.equal(unsub, 5);
-  const cats = await page.$$eval('#result-table tbody tr td:first-child', (tds) => tds.map((t) => t.textContent));
-  for (const c of ['정상', '타인 소유', '권리 상태 이상', '확인 필요', '번호 오류', '조회 결과 없음']) assert.ok(cats.includes(c), c + ' 없음: ' + cats.join(','));
+  const cards = await page.textContent('#result-cards');
+  assert.match(cards, /5\s*미제출 보유 권리/, cards);
+  await page.click('#result-tabs button:nth-child(4)'); // 미제출 보유 권리 탭
+  assert.equal(await page.$$eval('#result-table tbody tr', (t) => t.length), 5);
+  await page.click('#result-tabs button:nth-child(1)');
+  const cats = await page.$$eval('#result-table tbody tr td:nth-child(15)', (tds) => tds.map((t) => t.textContent));
+  for (const c of ['정상', '타인 소유', '권리 상태 이상', '확인 필요', '번호 오류', '조회 결과 없음', '미제출']) assert.ok(cats.includes(c), c + ' 없음: ' + cats.join(','));
+  // 검색·상세 펼치기
+  await page.fill('#tbl-search', '가상은행');
+  assert.equal(await page.$$eval('#result-table tbody tr', (t) => t.length), 1);
+  await page.click('#result-table tbody tr');
+  assert.match(await page.textContent('#result-table tr.detail'), /근질권설정등록/);
+  await page.fill('#tbl-search', '');
+  // 엑셀 다운로드
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-xlsx')]);
+  const file = path.join(require('os').tmpdir(), `ipv_e2e_${process.pid}_${Date.now()}.xlsx`);
+  await dl.saveAs(file);
+  assert.ok(require('fs').statSync(file).size > 5000);
+  return { file, name: dl.suggestedFilename() };
 }
 
 (async () => {
   const results = [];
+  let fileNameNote = '';
   const sample = JSON.parse(require('fs').readFileSync(path.join(ROOT, 'tests', 'fake_kipris', 'synthetic_data.json'), 'utf8')).scenarios.default_submission.join('\n');
   const fakePort = await freePort();
   const relayPort = await freePort();
   const fake = await startProc(['tests/fake_kipris/fake_server.py', String(fakePort)], {}, /가짜 KIPRIS/);
   const relay = await startProc(['-m', 'relay', '--dev', '--no-browser', '--port', String(relayPort), '--upstream', `http://127.0.0.1:${fakePort}`],
     { KIPRIS_API_KEY: 'synthetic_E2EKEY_1234567890', PYTHONUNBUFFERED: '1' }, /종료 방법/);
-  const browser = await chromium.launch();
+  // 로캘이 비어 있는 Linux에서는 Chromium이 한글 다운로드 파일 이름을 'download'로 바꾸므로 UTF-8 로캘로 띄운다.
+  const browser = await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }) });
   try {
     // 1) 실제 조회 모드(가짜 업스트림)
     {
@@ -88,7 +104,10 @@ async function fullFlow(page, sampleText) {
       assert.equal(await page.inputValue('#key-input'), '');
       const html = await page.content();
       assert.ok(!html.includes('UIKEY_abcdefgh') && !html.includes('E2EKEY_1234567890'), 'Key가 화면에 남음');
-      await fullFlow(page, sample);
+      const dl = await fullFlow(page, sample);
+      assert.match(dl.name, /^IP사전검증_synthetic_가상테크_주식회사_\d{8}\.xlsx$/);
+      const xl = require('child_process').execFileSync('python3', ['-c', 'import sys,openpyxl; wb=openpyxl.load_workbook(sys.argv[1]); print(len(wb.sheetnames), wb["01_검증요약"]["B4"].value)', dl.file], { encoding: 'utf8' });
+      assert.match(xl, /^10 실제 조회/);
       assert.deepEqual(issues, [], 'CSP 위반·콘솔 오류: ' + issues.join(' | '));
       results.push('실제 조회 모드(가짜 업스트림): 연결·Key·번호 확인·전체 검증 흐름 통과');
       await page.close();
@@ -108,12 +127,14 @@ async function fullFlow(page, sampleText) {
       await page.waitForSelector('#input-table table');
       const rows = await page.$$eval('#input-table tbody tr', (trs) => trs.length);
       assert.ok(rows >= 10, 'rows=' + rows);
-      await fullFlow(page, sample);
+      const dl = await fullFlow(page, sample);
+      assert.match(dl.name, /^\[테스트데이터\]_IP사전검증_synthetic_가상테크_주식회사_\d{8}\.xlsx$/);
+      fileNameNote = dl.name;
       assert.match(await page.textContent('#result-notes'), /테스트 데이터/);
       await page.setViewportSize({ width: 1400, height: 900 });
       if (process.env.IPV_SHOT) await page.screenshot({ path: process.env.IPV_SHOT, fullPage: true });
       assert.deepEqual(issues, [], '콘솔 오류: ' + issues.join(' | '));
-      results.push('테스트 모드(file://): 전체 검증 흐름 통과');
+      results.push(`테스트 모드(file://): 전체 검증 흐름 통과 (다운로드 파일 이름: ${fileNameNote})`);
       await page.close();
     }
     // 3) 외부 사이트가 중계기 API를 부를 수 없음(브라우저 기준)

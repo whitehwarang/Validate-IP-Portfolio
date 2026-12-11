@@ -13,12 +13,13 @@ module.exports = ({ test, assert, loadCore }) => {
     const lookups = await E.lookupAll(s, prep.entries);
     const holders = E.aggregateHolders(lookups);
     const custs = opts.custs || [holders[0].number];
-    const first = await E.searchCandidates(s, custs, E.SEARCH_KINDS, { firstPageOnly: true });
+    const kinds = opts.kinds || E.SEARCH_KINDS;
+    const first = await E.searchCandidates(s, custs, kinds, { firstPageOnly: true });
     const est = E.estimate(s, first);
-    const all = await E.searchCandidates(s, custs, E.SEARCH_KINDS);
+    const all = await E.searchCandidates(s, custs, kinds);
     const verified = await E.verifyCandidates(s, all.items);
     const repNames = holders.filter((h) => custs.includes(h.number)).flatMap((h) => h.names);
-    const cmp = E.compare({ prep, lookups, custs, repNames, verified, today: TODAY });
+    const cmp = E.compare({ prep, lookups, custs, repNames, verified, candidates: all.items, search: all, kinds, soleOnly: opts.soleOnly, today: TODAY });
     return { t, s, prep, lookups, holders, first, est, all, verified, cmp };
   }
   const rowOf = (cmp, regNo) => cmp.rows.find((r) => r.regNo === regNo);
@@ -38,8 +39,12 @@ module.exports = ({ test, assert, loadCore }) => {
     assert.equal(cat('1099900050000'), 'OTHER_OWNER'); // 양도한 권리
     assert.equal(cat('1099900110000'), 'OTHER_OWNER');
     assert.equal(cat('1099900070000'), 'STATUS'); // 등록료불납 소멸
-    assert.equal(cat('1099900080000'), 'CHECK'); assert.ok(rowOf(cmp, '1099900080000').flags.includes(E.FLAG.CO_OWNED));
-    assert.equal(cat('1099900090000'), 'CHECK'); assert.ok(rowOf(cmp, '1099900090000').flags.includes(E.FLAG.PLEDGE));
+    // 공동소유·질권은 주 분류가 아니라 보조 속성(지시서 §9.2)
+    assert.equal(cat('1099900080000'), 'OK'); assert.ok(rowOf(cmp, '1099900080000').flags.includes(E.FLAG.CO_OWNED));
+    assert.equal(cat('1099900090000'), 'OK'); assert.ok(rowOf(cmp, '1099900090000').flags.includes(E.FLAG.PLEDGE));
+    assert.equal(rowOf(cmp, '1099900090000').pledgeInfo.code, 'active');
+    assert.match(rowOf(cmp, '1099900090000').pledgeInfo.detail, /synthetic_가상은행/);
+    assert.equal(rowOf(cmp, '1099900010000').pledgeInfo.code, 'none');
     assert.equal(cat('1099900100000'), 'OK'); assert.ok(rowOf(cmp, '1099900100000').flags.includes(E.FLAG.PLEDGE_RELEASED));
     assert.equal(cat('1099900120000'), 'CHECK'); assert.ok(rowOf(cmp, '1099900120000').flags.includes(E.FLAG.SAME_NAME));
     const unreg = cmp.rows.find((x) => x.appNo === '1020249900013');
@@ -113,5 +118,44 @@ module.exports = ({ test, assert, loadCore }) => {
   test('여러 고객번호를 같은 권리자로 묶기', async () => {
     const { cmp } = await runAll(synthetic.scenarios.default_submission, { custs: [MAIN, '120999900011'] });
     assert.equal(rowOf(cmp, '1099900120000').category.code, 'OK');
+  });
+  test('대표 권리자 집계: 단독·공동소유 건수, 일치율, 후보', async () => {
+    const { holders } = await runAll(synthetic.scenarios.default_submission);
+    const m = holders.find((h) => h.number === MAIN);
+    assert.equal(m.count, 10); assert.equal(m.joint, 1); assert.equal(m.sole, 9); assert.equal(m.candidate, true);
+    assert.equal(holders.found, 13); assert.equal(m.matchRate, IPV.util.pct(10, 13)); assert.equal(holders.tie, false);
+  });
+  test('대표 권리자 후보 동률 표시', async () => {
+    const t = new IPV.transport.MockTransport(synthetic, { delayMs: 0 });
+    const s = new E.Session(t, { today: TODAY });
+    const prep = IPV.input.prepare([{ raw: '10-9990001' }, { raw: '10-9990011' }], { year: 2026 });
+    const hs = E.aggregateHolders(await E.lookupAll(s, prep.entries));
+    assert.equal(hs.tie, true); assert.equal(hs.filter((h) => h.candidate).length, 2);
+  });
+  test('조회 범위 제외: 선택하지 않은 권리 종류', async () => {
+    const { cmp } = await runAll(synthetic.scenarios.default_submission, { kinds: ['patent'], custs: [MAIN] });
+    assert.equal(rowOf(cmp, '4099900010000').category.code, 'SCOPE');
+    assert.equal(rowOf(cmp, '2099900010000').category.code, 'SCOPE');
+    assert.deepEqual(cmp.unsubmitted.map((u) => u.regNo).sort(), ['1099900030000', '1099900040000']);
+  });
+  test('단독소유만: 공동소유 권리는 범위 제외', async () => {
+    const { cmp } = await runAll(synthetic.scenarios.default_submission, { soleOnly: true, custs: [MAIN] });
+    assert.equal(rowOf(cmp, '1099900080000').category.code, 'SCOPE');
+  });
+  test('제출 비율: 완료 시 정상 제출 / 전체 유효 보유', async () => {
+    const { cmp } = await runAll(synthetic.scenarios.default_submission);
+    const sm = cmp.summary;
+    assert.equal(sm.complete, true);
+    assert.equal(sm.heldTotal, sm.okSubmitted + cmp.unsubmitted.length);
+    assert.equal(sm.coverage, IPV.util.pct(sm.okSubmitted, sm.heldTotal));
+  });
+  test('제출 비율: 조회 실패가 있으면 산출하지 않음', async () => {
+    const { cmp } = await runAll(['10-9990001', '40-9990001'], { failOps: { 'trademark.search': 'NETWORK_ERROR' }, custs: [MAIN] });
+    assert.equal(cmp.summary.complete, false); assert.equal(cmp.summary.coverage, null);
+    assert.ok(cmp.summary.incompleteReasons.some((r) => /후보 검색/.test(r)));
+  });
+  test('질권 정보: 등록원부 순위 정보 없으면 확인 불가', () => {
+    assert.equal(E.pledgeInfo({ found: true, ranks: [], pledges: [] }).label, '확인 불가');
+    assert.equal(E.pledgeInfo(null).label, '확인 불가');
   });
 };
