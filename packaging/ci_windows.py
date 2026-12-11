@@ -27,10 +27,32 @@ notes: list[tuple[str, str, str]] = []  # (level, title, message)
 
 
 def run(cmd, env=None, timeout=1800) -> tuple[int, str]:
-    p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
-    out = p.stdout.decode("utf-8", "replace")
-    print(out, flush=True)
-    return p.returncode, out
+    """출력을 실시간으로 로그에 남기며 실행한다. 시간 초과 시 프로세스 트리를 끝내고 -9를 돌려준다."""
+    import threading
+    p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    buf: list[str] = []
+
+    def pump():
+        for raw in iter(p.stdout.readline, b""):
+            line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            buf.append(line)
+            print(line, flush=True)
+
+    t = threading.Thread(target=pump, daemon=True)
+    t.start()
+    try:
+        rc = p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        print(f"[ci] 시간 초과({timeout}초): {cmd}", flush=True)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        p.kill()
+        rc = -9
+    t.join(10)
+    if t.is_alive():
+        print("[ci] 프로세스는 끝났지만 하위 프로세스가 출력 핸들을 잡고 있음(잔류 프로세스 의심)", flush=True)
+        buf.append("[ci] 잔류 하위 프로세스 의심")
+    return rc, "\n".join(buf)
 
 
 def add(level: str, title: str, lines: list[str]) -> None:
@@ -47,7 +69,7 @@ def esc_prop(s: str) -> str:
 
 def build() -> str | None:
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    rc, out = run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", r"packaging\build_exe.ps1"], env)
+    rc, out = run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", r"packaging\build_exe.ps1"], env, 1500)
     summary = []
     m = re.search(r"(\d+) passed(?:, (\d+) \w+)*", out)
     summary.append("pytest(중계기): " + (m.group(0) if m else "결과 줄 없음"))

@@ -15,7 +15,7 @@ $py = ".\.venv-build\Scripts\python.exe"
 if ($LASTEXITCODE -ne 0) { throw "패키지 설치 실패" }
 
 Write-Host "[2/6] 단위 테스트 (중계기 pytest, 화면 로직 Node.js)"
-& $py -m pytest -q tests\relay
+& $py -m pytest -v tests\relay
 if ($LASTEXITCODE -ne 0) { throw "중계기 테스트 실패: 빌드를 중단합니다." }
 if (Get-Command node -ErrorAction SilentlyContinue) {
   node tests\js\run.js
