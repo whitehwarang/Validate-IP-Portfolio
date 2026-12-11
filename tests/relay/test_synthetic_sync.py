@@ -10,7 +10,7 @@ from conftest import ROOT
 
 def test_index_html_embeds_current_synthetic_data():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "sync_synthetic.py"), "--check"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert r.returncode == 0, r.stdout + r.stderr
 
 

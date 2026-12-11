@@ -4,6 +4,9 @@
 확인: 화면 제공(토큰·CSP 주입), 환경변수 Key 마스킹, 중계 호출, 토큰 거부, 중복 실행 감지,
       종료 버튼(API)·Ctrl+C(POSIX) 종료, 잠금 파일 정리, 콘솔에 Key 미노출,
       시스템 기본 인코딩으로 출력 리디렉션 시 기동·종료, 임시 압축 해제 폴더(_MEI) 정리, 종료 후 프로세스 잔류 없음
+
+실행 파일의 출력은 파이프가 아니라 임시 파일로 받는다. Windows onefile은 부트로더와 본체 두 프로세스라
+파이프를 쓰면 한쪽이 남았을 때 읽기가 끝나지 않을 수 있기 때문이다. 모든 대기에는 시간 제한이 있다.
 """
 from __future__ import annotations
 
@@ -32,22 +35,6 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def launch(binary: str, port: int, upstream: str, env: dict) -> tuple[subprocess.Popen, list[str]]:
-    p = subprocess.Popen([binary, "--no-browser", "--port", str(port), "--upstream", upstream], env=env,
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                         errors="replace")
-    lines: list[str] = []
-    t0 = time.time()
-    while time.time() - t0 < 30:
-        line = p.stdout.readline()
-        if not line and p.poll() is not None:
-            break
-        lines.append(line)
-        if "종료 방법" in line:
-            break
-    return p, lines
-
-
 def req(port, method, path, headers=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
     h = {"Host": f"127.0.0.1:{port}"}
@@ -69,11 +56,56 @@ def wait_http(port: int, timeout: float = 30) -> bool:
 
 
 def shutdown(port: int) -> int:
-    st, _, body = req(port, "GET", "/")
+    _, _, body = req(port, "GET", "/")
     m = re.search(r"const TOKEN = '([^']+)'", body.decode("utf-8"))
     st, _, _ = req(port, "POST", "/api/shutdown", {"X-IPV-Token": m.group(1) if m else "", "Origin": f"http://127.0.0.1:{port}",
                                                    "Content-Type": "application/json"})
     return st
+
+
+def kill_tree(p: subprocess.Popen) -> None:
+    if p.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+    p.kill()
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+class Proc:
+    """실행 파일 하나. 출력은 임시 파일로 받는다."""
+
+    def __init__(self, binary: str, args: list[str], env: dict, tmp: str, name: str):
+        self.log = os.path.join(tmp, f"{name}.log")
+        self._fh = open(self.log, "wb")
+        self.p = subprocess.Popen([binary, *args], env=env, stdout=self._fh, stderr=subprocess.STDOUT)
+
+    def out(self) -> str:
+        with open(self.log, "rb") as fh:
+            return fh.read().decode("utf-8", "replace")
+
+    def wait_text(self, text: str, timeout: float = 30) -> bool:
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            if text in self.out():
+                return True
+            if self.p.poll() is not None:
+                return text in self.out()
+            time.sleep(0.2)
+        return False
+
+    def wait(self, timeout: float = 20) -> int | None:
+        try:
+            rc = self.p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            kill_tree(self.p)
+            rc = None
+        if not self._fh.closed:
+            self._fh.close()
+        return rc
 
 
 def leftover_processes(binary: str) -> list[str]:
@@ -81,21 +113,40 @@ def leftover_processes(binary: str) -> list[str]:
     name = os.path.basename(binary)
     if os.name == "nt":
         out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {name}"],
-                             capture_output=True, text=True, errors="replace").stdout
+                             capture_output=True, text=True, errors="replace", timeout=30).stdout
         return [l for l in out.splitlines() if l.lower().startswith(f'"{name.lower()}"')]
-    out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True, errors="replace").stdout
+    out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True, errors="replace", timeout=30).stdout
     return [l for l in out.splitlines() if os.path.abspath(binary) in l or f"/{name} " in l]
 
 
+def step(msg: str) -> None:
+    print(f"[smoke] {msg}", flush=True)
+
+
 def main(binary: str) -> int:
+    try:
+        sys.stdout.reconfigure(line_buffering=True, errors="replace")
+    except (AttributeError, ValueError):
+        pass
     fake = fake_server.start(0)
     upstream = f"http://127.0.0.1:{fake.server_address[1]}"
     tmp = tempfile.mkdtemp(prefix="ipv_smoke_")
     env = dict(os.environ, KIPRIS_API_KEY=KEY, TMPDIR=tmp, TEMP=tmp, TMP=tmp, PYTHONIOENCODING="utf-8")
+    base = ["--no-browser", "--upstream", upstream]
     res: dict[str, bool] = {}
-    port = free_port()
-    p, lines = launch(binary, port, upstream, env)
+    outs: list[str] = []
+    procs: list[Proc] = []
     try:
+        step("기동")
+        port = free_port()
+        main_p = Proc(binary, base + ["--port", str(port)], env, tmp, "main")
+        procs.append(main_p)
+        started = main_p.wait_text("종료 방법", 60) and wait_http(port, 30)
+        res["기동(안내 문구·화면 응답)"] = started
+        if not started:
+            raise RuntimeError("기동 실패: " + main_p.out()[-2000:])
+
+        step("화면·Key·중계·토큰")
         st, hd, body = req(port, "GET", "/")
         html = body.decode("utf-8")
         m = re.search(r"const TOKEN = '([^']+)'", html)
@@ -109,52 +160,62 @@ def main(binary: str) -> int:
         res["중계 호출"] = st == 200 and b"<resultCode>00</resultCode>" in b
         st, _, _ = req(port, "GET", "/api/health", {"X-IPV-Token": "bad"})
         res["잘못된 토큰 거부"] = st == 403
-        p2 = subprocess.run([binary, "--no-browser"], env=env, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", timeout=60)
-        res["중복 실행 감지"] = p2.returncode == 0 and "이미 실행 중" in p2.stdout
+
+        step("중복 실행")
+        dup = Proc(binary, ["--no-browser"], env, tmp, "dup")
+        procs.append(dup)
+        rc = dup.wait(60)
+        res["중복 실행 감지"] = rc == 0 and "이미 실행 중" in dup.out()
+
+        step("종료 버튼(API)")
         st, _, _ = req(port, "POST", "/api/shutdown", {"X-IPV-Token": tok, "Origin": f"http://127.0.0.1:{port}",
                                                        "Content-Type": "application/json"})
-        out = p.communicate(timeout=20)[0]
-        lines.append(out)
-        res["종료 버튼(API)으로 종료"] = st == 200 and p.returncode == 0
+        rc = main_p.wait(20)
+        res["종료 버튼(API)으로 종료"] = st == 200 and rc == 0 and "종료되었습니다" in main_p.out()
         res["잠금 파일 정리"] = not os.path.exists(os.path.join(tmp, "ipv_relay.port"))
+
         if os.name == "posix":
+            step("Ctrl+C")
             port2 = free_port()
-            p3, l3 = launch(binary, port2, upstream, env)
-            p3.send_signal(signal.SIGINT)
-            l3.append(p3.communicate(timeout=20)[0])
-            lines += l3
-            res["Ctrl+C 종료"] = p3.returncode == 0 and "종료되었습니다" in "".join(l3)
-        # 시스템 기본 인코딩(PYTHONIOENCODING 없음)으로 출력을 파일에 리디렉션해도 기동·종료되는지(영문 Windows 등)
-        env_plain = {k: v for k, v in env.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+            c = Proc(binary, base + ["--port", str(port2)], env, tmp, "ctrlc")
+            procs.append(c)
+            c.wait_text("종료 방법", 60)
+            c.p.send_signal(signal.SIGINT)
+            rc = c.wait(20)
+            res["Ctrl+C 종료"] = rc == 0 and "종료되었습니다" in c.out()
+
+        # 시스템 기본 인코딩(PYTHONIOENCODING 없음)으로 출력을 리디렉션해도 기동·종료되는지(영문 Windows 등)
+        step("기본 인코딩 리디렉션")
+        env_plain = {k: v for k, v in env.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8", "PYTHONUNBUFFERED")}
         port4 = free_port()
-        log4 = os.path.join(tmp, "plain_out.txt")
-        with open(log4, "wb") as fh:
-            p4 = subprocess.Popen([binary, "--no-browser", "--port", str(port4), "--upstream", upstream],
-                                  env=env_plain, stdout=fh, stderr=subprocess.STDOUT)
-            started = wait_http(port4)
-            st4 = shutdown(port4) if started else 0
-            try:
-                p4.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                p4.kill()
-        out4 = open(log4, "rb").read().decode("utf-8", "replace")
-        lines.append(out4)
-        res["기본 인코딩 출력 리디렉션에서 기동·종료"] = (started and st4 == 200 and p4.returncode == 0
-                                             and "Traceback" not in out4)
-        time.sleep(1.0)
+        plain = Proc(binary, base + ["--port", str(port4)], env_plain, tmp, "plain")
+        procs.append(plain)
+        ok4 = plain.wait_text("종료 방법", 60) and wait_http(port4, 30)
+        st4 = shutdown(port4) if ok4 else 0
+        rc4 = plain.wait(20)
+        res["기본 인코딩 출력 리디렉션에서 기동·종료"] = ok4 and st4 == 200 and rc4 == 0 and "Traceback" not in plain.out()
+
+        step("정리 상태")
+        time.sleep(1.5)
         res["임시 압축 해제 폴더(_MEI) 정리"] = not [n for n in os.listdir(tmp) if n.startswith("_MEI")]
         left = leftover_processes(binary)
         res["종료 후 프로세스 잔류 없음"] = not left
-        res["콘솔에 Key 미노출"] = KEY not in "".join(lines) and KEY[10:] not in "".join(lines)
+        if left:
+            print("  잔류: " + " | ".join(left), flush=True)
+    except Exception as e:  # noqa: BLE001 - 어느 단계에서든 결과를 남기고 실패로 끝낸다
+        print(f"[smoke] 오류: {type(e).__name__}: {e}", flush=True)
+        res["예외 없이 완료"] = False
     finally:
-        if p.poll() is None:
-            p.kill()
+        for pr in procs:
+            kill_tree(pr.p)
+            pr.wait(5)
+            outs.append(pr.out())
         fake.shutdown()
+    res["콘솔에 Key 미노출"] = KEY not in "".join(outs) and KEY[10:] not in "".join(outs)
     for k, v in res.items():
         print(("  ok   " if v else "  FAIL ") + k)
     ok = all(res.values())
-    print(f"\n실행 파일 스모크: {'통과' if ok else '실패'} {sum(res.values())}/{len(res)}")
+    print(f"\n실행 파일 스모크: {'통과' if ok else '실패'} {sum(res.values())}/{len(res)}", flush=True)
     return 0 if ok else 1
 
 

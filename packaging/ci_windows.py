@@ -116,7 +116,7 @@ def startup_times(exe: str) -> None:
 
 
 def e2e(exe: str | None) -> None:
-    npm_root = subprocess.run("npm root -g", shell=True, capture_output=True, text=True).stdout.strip()
+    npm_root = subprocess.run("npm root -g", shell=True, capture_output=True, text=True, errors="replace").stdout.strip()
     tmp = Path(tempfile.mkdtemp(prefix="ipv_e2e_"))
     base = dict(os.environ, NODE_PATH=npm_root, PYTHON=sys.executable, PYTHONIOENCODING="utf-8")
     res = []
@@ -141,6 +141,10 @@ def e2e(exe: str | None) -> None:
 
 
 def main() -> int:
+    try:
+        sys.stdout.reconfigure(errors="replace", line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     exe = build()
     if exe:
         startup_times(exe)

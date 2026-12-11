@@ -52,11 +52,13 @@ def check_key(extra: list[str], history: bool) -> tuple[str, str]:
             hits.append(str(f.relative_to(ROOT) if f.is_relative_to(ROOT) else f))
     scope = f"추적 파일 {len(tracked) - 1}개" + (f" + 추가 경로 {', '.join(extra)}" if extra else "")
     if history:
-        revs = subprocess.run(["git", "rev-list", "--all"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        revs = subprocess.run(["git", "rev-list", "--all"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split()
         pat = "\n".join(n.decode() for n in needles) + "\n"
-        r = subprocess.run(["git", "grep", "-l", "-F", "-f", "-", *revs], cwd=ROOT, input=pat, capture_output=True, text=True)
-        if r.stdout.strip():
-            hits += ["(이력) " + line for line in r.stdout.split()]
+        for i in range(0, len(revs), 100):  # Windows 명령줄 길이 제한 때문에 나눠서 검색
+            r = subprocess.run(["git", "grep", "-l", "-F", "-f", "-", *revs[i:i + 100]], cwd=ROOT, input=pat,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.stdout.strip():
+                hits += ["(이력) " + line for line in r.stdout.split()]
         scope += f" + git 이력 커밋 {len(revs)}개"
     if hits:
         return "실패", f"{scope}에서 {len(hits)}건: " + ", ".join(hits[:10])
@@ -102,6 +104,10 @@ def check_relay() -> list[tuple[str, str, str]]:
 
 
 def main() -> int:
+    try:
+        sys.stdout.reconfigure(errors="replace", line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--extra", action="append", default=[], help="추가로 Key를 검색할 경로(예: dist)")
     ap.add_argument("--history", action="store_true", help="git 전체 이력도 검색")
@@ -110,7 +116,8 @@ def main() -> int:
     rows.append(("API Key 검색", *check_key(a.extra, a.history)))
     rows.append(("index.html 외부 리소스", *check_external((ROOT / "web" / "index.html").read_text(encoding="utf-8"))))
     rows += check_relay()
-    sync = subprocess.run([sys.executable, "tools/sync_synthetic.py", "--check"], cwd=ROOT, capture_output=True, text=True)
+    sync = subprocess.run([sys.executable, "tools/sync_synthetic.py", "--check"], cwd=ROOT, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
     rows.append(("가상 데이터 내장본 동기화", "통과" if sync.returncode == 0 else "실패", sync.stdout.strip() or sync.stderr.strip()))
     missing = [d for d in DOCS if not (ROOT / d).is_file()]
     rows.append(("필수 문서", "통과" if not missing else "실패", "모두 있음" if not missing else "없음: " + ", ".join(missing)))

@@ -488,7 +488,7 @@ def start(port: int = 0) -> FakeKipris:
 if __name__ == "__main__":
     p = int(sys.argv[1]) if len(sys.argv) > 1 else 8799
     s = FakeKipris(p)
-    print(f"[가짜 KIPRIS] http://127.0.0.1:{s.server_address[1]}  (Key는 synthetic_로 시작해야 정상 응답)")
+    print(f"[가짜 KIPRIS] http://127.0.0.1:{s.server_address[1]}  (Key는 synthetic_로 시작해야 정상 응답)", flush=True)
     try:
         s.serve_forever()
     except KeyboardInterrupt:
