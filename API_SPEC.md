@@ -29,7 +29,7 @@
 | 인증 | Key를 **쿼리 파라미터**로 전달(`accessKey` 또는 `ServiceKey`). 헤더 방식 없음 → URL 로그 마스킹 필수 | 확인 |
 | 응답 형식 | XML, UTF-8 (`text/xml;charset=utf-8`) | **실측** |
 | 오류 응답 | HTTP 200 + 본문 `<header><resultCode>…</resultCode><resultMsg>…</resultMsg>` (신 체계는 `<successYN>N</successYN>` 추가) | **실측** |
-| 결과코드 | 정상 `00`(구 체계 resultMsg `success`, 신 체계 `NORMAL SERVICE.`), 인증 오류 `30 SERVICE_KEY_IS_NOT_REGISTERED_ERROR` 실측. 결과 없음은 정상(00) + totalCount 0으로 옴(실측). 한도 초과 코드는 공식 표를 찾지 못함 → resultMsg 원문 표시 | 일부 실측 / 한도 초과 미검증 |
+| 결과코드 | 정상 `00`(구 체계 resultMsg `success`, 신 체계 `NORMAL SERVICE.`), 파라미터 오류 `10 INVALID_REQUEST_PARAMETER_ERROR`, 인증 오류 `30 SERVICE_KEY_IS_NOT_REGISTERED_ERROR` 실측. 결과 없음은 정상(00) + 검색은 totalCount 0, `registrationInfo`는 빈 `registrationInfo`(registrationRightInfo 없음)로 옴(실측). 형식이 틀린 등록번호도 00 + 빈 결과. 한도 초과 코드는 공식 표를 찾지 못함 → resultMsg 원문 표시 | 일부 실측 / 한도 초과 미검증 |
 | 호출 제한 | 계정 기준 무료 초당 50회, 유료 초당 100회(초과 시 계정 차단, 해제는 전화·HelpDesk). **무료는 전 상품 합산 월 1,000회**(매월 1일 초기화). 유료 무제한: 1일 5,320원 / 1년 1,941,800원(API 1~2개 상품 50% 할인) | 확인(FAQ) |
 | 상품 신청 | API 상품별로 이용 신청 필요. 무료 정책 상품은 별도 승인 없이 사용 | 확인(FAQ) |
 | 페이지네이션 | 신 체계: `pageNo`, `numOfRows`(기본 20, 최대 500), 응답 `count/totalCount`. 구 체계: `docsStart`, `docsCount`(기본 30, 최대 500), 응답 `TotalSearchCount` | 확인 |
@@ -49,8 +49,8 @@
 | 보유 권리 역조회 (특허고객번호 → 현재 보유 권리) | **직접 지원하는 API 없음.** `getAdvancedSearch`의 `applicant`는 "출원인명/특허고객번호"(출원인 기준), `rightHoler`/`regPrivilegeName`은 "등록권자명"(문서상 명칭만 예시) | **부분 가능 (대안 필요, §4)** |
 | 권리 상태 | 검색 결과 `registerStatus`(공개·등록·거절·무효·소멸·취하·포기), `registrationRightInfo`의 `expirationDate`·`terminationDate`·`terminationCauseName` | **가능** |
 | 권리 이전 정보 | `registrationRightHolderV2Info`(순위별 권리자·의무자, 순위관련자코드), `RightHolderService/rightHolderInfo`(순위관련자 특허고객번호), `RightTransferService/*` | **가능** |
-| 공동소유 | 최종권리자 복수 반환 여부 | 미검증(문서상 단일/복수 명시 없음) |
-| 질권 | `registrationInformationV2`(searchCode=20901 권리란): 서류명·등록목적·주말유무(말소)·`pldgCdamtCont`(질권채권액)·`pldgExptnDt`·`pldgSpcntMtr`, 순위관련자(질권자) | **가능 추정**, 실제 질권 서류명 값은 미검증 |
+| 공동소유 | `registrationInfo` / `registrationLastRightHolderInfo`가 공동권리자마다 `registrationLastRightHolderInfo` 요소를 하나씩 반환(고객번호·명칭). 지분 정보 필드는 없음 → 지분은 "확인 불가" | **실측** |
+| 질권 | `registrationInfo`의 `registrationRightRankInfo`: 질권은 권리자란에 `documentName`=`질권설정등록` 또는 `근질권설정등록`. `disappearanceFlag`=`N`이면 유효, `Y`면 말소(뒤에 `질권등록의 말소등록` 순위가 붙음). 질권자는 같은 순위번호의 `registrationRightHolderInfoA`(`rankCorrelatorType`=권리자), 설정자는 의무자. 채권액 등 상세는 `registrationInformationV2` | **실측**(실제 질권 2건: 유효 1, 말소 1) |
 | 기술정보 (명칭·요약·IPC·CPC·청구항) | 검색 결과에 명칭·IPC·초록 포함. `getBibliographyDetailInfoSearch`에 IPC·초록·청구항 포함. CPC는 `patentCpcInfo` | **가능** |
 | 상표정보 (상품류·지정상품·유사군) | 검색 결과 `classificationCode`, `trademarkDesignationGoodstInfo`, `trademarkSimilarityCodeInfo` | **가능** |
 | 디자인정보 (물품명·분류) | 검색 결과 `articleName`, `designMainClassification`, `getCreativeSummaryInfo`(창작의 요점) | **가능** |
@@ -91,6 +91,22 @@
 - 등록권자명 보조 검색을 써도 명칭 표기 차이로 누락될 수 있어 **완전성 보장 불가** 표시.
 - 법인·사업자등록번호 → 특허고객번호 API(`CorpBsApplicantService`)는 존재하나, 지시서 §2.6에 따라 사용하지 않는다.
 - 대안(범위 외): 등록사항 BULK 데이터(권리자) 구매 후 로컬 색인 — 대형 권리자에서 API 부하 없이 현재 권리자 판별 가능.
+
+### 4.4 확정 사항 (2026-12-11 사용자 결정)
+
+- 후보 수집: **특허고객번호 검색만** 사용(등록권자명 보조 검색 미사용). 양수받은 권리 누락 가능성을 화면·엑셀에 안내.
+- 현재 권리자 확인: **후보 전체**를 `registrationInfo`로 확인(권리당 1회). 양도한 권리는 이 단계에서 제외.
+- 호출 속도: 중계기 전역 **초당 50회 상한**.
+
+### 4.5 권리 종류별 후보 검색 조건 (실측)
+
+| 종류 | 오퍼레이션 | 필수 조건 |
+|---|---|---|
+| 특허·실용 | `patUtiModInfoSearchSevice/getAdvancedSearch` | `applicant={고객번호}`, `lastvalue=R`, `patent`·`utility` 선택 |
+| 상표 | `trademarkInfoSearchService/getAdvancedSearch` | `applicantName={고객번호}`, 권리구분 플래그 중 `registration=true`(나머지 false), **상표유형 플래그 9종과 표장구성 플래그 13종 중 각 1개 이상 true 필수**(모두 false/미입력 시 resultCode 10). 상표 출원번호 접두 `40`·`41`·`45`·`50` 등 확인 |
+| 디자인 | `designInfoSearchService/getAdvancedSearch` | `applicantName={고객번호}`, `registration=true`(나머지 false), **디자인 유형 플래그 `etc`·`part`·`simi` 필요**(없으면 resultCode 10) |
+
+`registrationInfo`는 특허·실용·상표·디자인 등록번호 모두 동작(실측). 상표·디자인은 `titleOfInvention`이 비어 있어 명칭은 검색 결과(`title`, `articleName`)를 사용.
 
 ## 5. 호출량 추정 (무료 월 1,000회와 비교)
 
@@ -144,6 +160,6 @@ N = 제출 권리 수, M = 역조회 후보 수, P = 검색 페이지 수(500건
 2. ~~고객번호 검색 동작, 양도 권리 포함 여부~~ → 실측 완료(§4.1)
 3. ~~등록권자명 검색이 현재 권리자 기준인지~~ → 아님. 권리자 이력 기준(§4.1)
 3-1. 상표·디자인 고객번호 검색도 특허와 같은 출원인 기준인지
-4. 공동소유 권리에서 `registrationLastRightHolderInfo`가 복수 권리자를 반환하는지
-5. 질권 설정 권리의 `registrationInformationV2` 권리란 서류명·말소 표시 값
-6. 상표·디자인 검색 결과의 필드 구성(신 체계 실제 응답)
+4. ~~공동소유 복수 반환~~ → 실측 완료(§3)
+5. ~~질권 서류명·말소 표시~~ → 실측 완료(§3)
+6. ~~상표·디자인 검색 결과 필드~~ → 실측 완료(§4.5)
