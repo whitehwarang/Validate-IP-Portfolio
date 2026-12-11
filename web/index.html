@@ -85,6 +85,10 @@ tr.sel td { background: var(--brand-weak); }
 .tabs button { border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; background: #f3f5f9; }
 .tabs button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
 .tablewrap.tall { max-height: 620px; }
+.numin { width: 64px; }
+.bad-text { color: var(--bad); }
+.score { font-variant-numeric: tabular-nums; font-weight: 700; }
+input.bad { border-color: var(--bad); background: var(--bad-weak); }
 table.grid th.sortable { cursor: pointer; }
 table.grid th.sortable:after { content: " ↕"; color: #9aa3b2; font-weight: 400; }
 table.grid th.asc:after { content: " ↑"; color: var(--brand); } table.grid th.desc:after { content: " ↓"; color: var(--brand); }
@@ -242,8 +246,49 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
     </div>
   </section>
   <section class="card disabled" id="sec-extra">
-    <h2><span class="step">6</span>연관 권리 추천 · 엑셀 다운로드</h2>
-    <div class="body">유사도 기반 추천과 엑셀 보고서는 다음 단계(Phase 3~4)에서 구현합니다.</div>
+    <h2><span class="step">6</span>연관 권리 추천(정량 유사도)</h2>
+    <div class="body">
+      <div class="small muted">미제출 보유 권리를 제출 권리와 비교해 유사도 순으로 보여 줍니다. 외부 AI·임베딩 서비스를 쓰지 않고 이 화면 안에서 계산합니다. 점수와 임계값은 초기 설정값이며 실제 가치평가 데이터로 검증된 기준이 아닙니다. 유사도는 경제적 가치·권리범위 중복·침해·담보 적격성을 뜻하지 않습니다.</div>
+      <div class="row">
+        <span class="lbl">특허·실용신안 가중치(%)</span>
+        <label class="small">IPC·CPC <input type="number" class="numin sim-w" id="w-cls" min="0" max="100" step="1" value="30"></label>
+        <label class="small">명칭 <input type="number" class="numin sim-w" id="w-title" min="0" max="100" step="1" value="20"></label>
+        <label class="small">요약 <input type="number" class="numin sim-w" id="w-abstract" min="0" max="100" step="1" value="35"></label>
+        <label class="small">청구항 <input type="number" class="numin sim-w" id="w-claims" min="0" max="100" step="1" value="15"></label>
+        <span id="w-sum" class="small muted"></span>
+      </div>
+      <div class="row">
+        <span class="lbl">추천 임계값(점)</span>
+        <label class="small">우선 검토 <input type="number" class="numin sim-th" id="th-high" min="1" max="100" step="1" value="80"></label>
+        <label class="small">추가 검토 <input type="number" class="numin sim-th" id="th-mid" min="1" max="100" step="1" value="60"></label>
+        <label class="small">참고 <input type="number" class="numin sim-th" id="th-low" min="1" max="100" step="1" value="40"></label>
+        <button id="btn-sim-default" type="button">기본값으로</button>
+      </div>
+      <div class="row">
+        <span class="lbl">추가 자료</span>
+        <label class="small"><input type="checkbox" id="opt-claims"> 미제출 특허·실용신안 청구항 조회(권리당 1회)</label>
+        <label class="small"><input type="checkbox" id="opt-cpc"> CPC 분류 조회(권리당 1회)</label>
+      </div>
+      <div class="small muted">상표는 유사군·상품류·명칭, 디자인은 물품명·분류로 기초 연관성만 계산하며(가중치 고정), 서로 다른 권리 종류끼리는 비교하지 않습니다. 가중치·임계값을 바꾸면 이미 받은 자료로 다시 계산합니다(추가 호출 없음).</div>
+      <div class="row">
+        <span id="sim-estimate" class="grow muted">5단계 검증을 마치면 분석할 수 있습니다.</span>
+        <button id="btn-sim" type="button" class="primary" disabled>유사도 분석</button>
+      </div>
+      <div id="sim-progress" class="progress hidden"><progress max="1" value="0"></progress><span class="plabel"></span><button type="button" class="btn-cancel danger">취소</button></div>
+      <div id="sim-msg" class="msg"></div>
+      <div id="sim-box" class="hidden">
+        <div class="row">
+          <label class="small">추천 등급 <select id="sim-grade"><option value="">전체</option><option value="HIGH">우선 검토</option><option value="MID">추가 검토</option><option value="REF">참고</option><option value="LOW">낮은 연관성</option><option value="NA">분석 불가</option></select></label>
+          <span id="sim-count" class="small muted"></span>
+          <span class="grow"></span>
+          <span id="sel-count" class="small"></span>
+          <button id="btn-sel-xlsx" type="button" class="primary" disabled>선택한 권리 다운로드</button>
+        </div>
+        <div id="sel-msg" class="msg"></div>
+        <div id="sim-table" class="tablewrap tall"></div>
+        <div id="sim-notes" class="msg show info"></div>
+      </div>
+    </div>
   </section>
 </main>
 <footer class="app">외부로 전송하는 데이터는 KIPRIS Plus 조회 요청뿐입니다. 사용 통계·자동 업데이트 기능이 없습니다.</footer>
@@ -1218,7 +1263,7 @@ E.compare = function (input) {
     }
     row.regNo = l.regNo; row.appNo = l.appNo; row.title = l.title;
     row.stateLabel = l.state ? l.state.label : '';
-    if (l.item) row.applicationDate = l.item.applicationDate || '';
+    if (l.item) { row.applicationDate = l.item.applicationDate || ''; row.item = l.item; }
     if (l.regNo) submittedRegs.add(l.regNo);
     const st = l.state ? l.state.state : 'notfound';
     if (st === 'notfound') {
@@ -1514,6 +1559,32 @@ R.rightRow = (r, i) => [
   R.d(r.applicationDate), R.d(r.registrationDate), R.d(r.expirationDate), r.stateLabel || '', r.coOwned == null ? '확인 불가' : R.yesNo(r.coOwned),
   r.pledgeInfo ? r.pledgeInfo.label : '확인 불가', r.source === 'submitted' ? '제출' : '미제출', r.category.label, (r.flags || []).join(', '), r.reason || '',
 ];
+R.REC_COLS = [{ h: '추천 순위', w: 8 }, { h: '종류', w: 8 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 36, wrap: true }, { h: '유사도 점수', w: 9 }, { h: '추천 등급', w: 11 },
+  { h: '가장 유사한 제출 권리', w: 30, wrap: true }, { h: '평균 유사도', w: 9 }, { h: '상위 3개 제출 권리', w: 40, wrap: true }, { h: '일치 분류', w: 22, wrap: true }, { h: '공통 키워드', w: 26, wrap: true },
+  { h: '항목별 유사도', w: 34, wrap: true }, { h: '데이터 충족률(%)', w: 10 }, { h: '추천 사유', w: 50, wrap: true }];
+R.recRow = (x, i) => [x.rank || '', x.kindLabel, R.reg(x.regNo), x.title, x.score == null ? '분석 불가' : x.score, x.grade ? x.grade.label : '',
+  x.best ? `${R.reg(x.best.regNo)} ${x.best.title}` : '', x.avg == null ? '' : x.avg, (x.top3 || []).map((t) => `${R.reg(t.regNo)}(${t.score})`).join(', '),
+  (x.commonClasses || []).join(', '), (x.keywords || []).join(', '), x.partsText || '', x.coverage == null ? '' : x.coverage, (x.reasons || []).join(' ')];
+/** 선택한 추가 평가 검토 대상만 담은 별도 파일(시트 1개) */
+R.buildSelectedSheets = function (ctx) {
+  const test = ctx.mode === 'mock';
+  const rec = ctx.recommend;
+  const sel = rec ? rec.items.filter((x) => ctx.selected && ctx.selected.has(x.regNo)) : [];
+  const meta = (ctx.result && ctx.result.meta) || {};
+  const st = rec ? rec.settings : null;
+  return [{
+    name: '추가평가검토',
+    banner: test ? '※ 테스트 데이터(synthetic_ 가상 데이터)로 만든 결과입니다. 실제 권리·권리자와 무관합니다.' : null,
+    columns: R.REC_COLS, rows: sel.map(R.recRow),
+    notes: [
+      `대표 권리자: ${(meta.repNames || []).join(' / ')} (${(meta.custs || []).join(', ')})`,
+      '사용자가 추가 평가 검토 대상으로 선택한 미제출 보유 권리입니다.',
+      st ? `가중치: IPC·CPC ${st.weights.cls}%, 명칭 ${st.weights.title}%, 요약 ${st.weights.abstract}%, 청구항 ${st.weights.claims}% / 임계값: 우선 검토 ${st.thresholds.high}점, 추가 검토 ${st.thresholds.mid}점, 참고 ${st.thresholds.low}점` : '',
+      '유사도 점수와 추천 임계값은 초기 설정값으로 실제 가치평가 데이터로 검증된 기준이 아니며, 경제적 가치·권리범위·침해·담보 적격성을 뜻하지 않습니다.',
+    ].filter(Boolean),
+  }];
+};
+R.selectedFileName = (ctx) => R.fileName(ctx).replace('IP사전검증_', '추가평가검토_');
 /**
  * ctx: { result(E.compare 결과 + meta), holders, input(prep), mode, version, settings:{weights, thresholds}, recommend?, selected? }
  * 반환: XL.write에 넘길 sheets 배열
@@ -1525,10 +1596,10 @@ R.buildSheets = function (ctx) {
   const sheet = (name, columns, rows, notes) => ({ name, banner, columns, rows, notes });
   const kindsText = (meta.kinds || []).map((k) => N.KIND_LABEL[k]).join(', ');
   const st = ctx.settings || {};
-  const w = st.weights ? Object.entries(st.weights).map(([k, v]) => `${k} ${v}%`).join(', ') : '유사도 분석 미실행';
+  const w = st.weights ? Object.entries(st.weights).map(([k, v]) => `${(IPV.sim && IPV.sim.PART_LABEL[k]) || k} ${v}%`).join(', ') + ' (상표·디자인은 고정 가중치)' : '유사도 분석 미실행';
   const th = st.thresholds ? `우선 검토 ${st.thresholds.high}점 이상, 추가 검토 ${st.thresholds.mid}점 이상, 참고 ${st.thresholds.low}점 이상` : '유사도 분석 미실행';
   const rec = ctx.recommend || null;
-  const recCount = rec ? rec.items.filter((x) => x.grade && x.grade.code !== 'LOW' && x.grade.code !== 'NA').length : null;
+  const recCount = rec ? rec.items.filter((x) => x.grade && ['HIGH', 'MID'].includes(x.grade.code)).length : null;
   const at = meta.at ? new Date(meta.at) : new Date();
   const kv = [
     ['조회 일시', `${at.getFullYear()}-${U.pad2(at.getMonth() + 1)}-${U.pad2(at.getDate())} ${U.pad2(at.getHours())}:${U.pad2(at.getMinutes())}`],
@@ -1568,12 +1639,7 @@ R.buildSheets = function (ctx) {
   sheets.push(sheet('04_오류의심', R.RIGHT_COLS, res.rows.filter((r) => E.SUSPECT.includes(r.category.code)).map(R.rightRow)));
   sheets.push(sheet('05_전체보유권리', R.RIGHT_COLS, res.held.map(R.rightRow), [sm.complete ? '조회 범위 내 유효 등록 권리(정상 제출 + 미제출 보유).' : '전체 조회가 완료되지 않아 이 목록은 불완전할 수 있습니다: ' + sm.incompleteReasons.join('; ')]));
   sheets.push(sheet('06_미제출권리', R.RIGHT_COLS, res.unsubmitted.map(R.rightRow)));
-  const recCols = [{ h: '추천 순위', w: 8 }, { h: '종류', w: 8 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 36, wrap: true }, { h: '유사도 점수', w: 9 }, { h: '추천 등급', w: 11 },
-    { h: '가장 유사한 제출 권리', w: 30, wrap: true }, { h: '평균 유사도', w: 9 }, { h: '상위 3개 제출 권리', w: 40, wrap: true }, { h: '일치 분류', w: 22, wrap: true }, { h: '공통 키워드', w: 26, wrap: true },
-    { h: '항목별 유사도', w: 34, wrap: true }, { h: '데이터 충족률(%)', w: 10 }, { h: '추천 사유', w: 50, wrap: true }];
-  const recRow = (x, i) => [x.rank || i + 1, x.kindLabel, R.reg(x.regNo), x.title, x.score == null ? '분석 불가' : x.score, x.grade ? x.grade.label : '',
-    x.best ? `${R.reg(x.best.regNo)} ${x.best.title}` : '', x.avg == null ? '' : x.avg, (x.top3 || []).map((t) => `${R.reg(t.regNo)}(${t.score})`).join(', '),
-    (x.commonClasses || []).join(', '), (x.keywords || []).join(', '), x.partsText || '', x.coverage == null ? '' : x.coverage, (x.reasons || []).join(' ')];
+  const recCols = R.REC_COLS, recRow = R.recRow;
   sheets.push(sheet('07_연관권리추천', recCols, rec ? rec.items.map(recRow) : [], rec ? rec.notes : ['유사도 분석을 실행하지 않았습니다.']));
   const sel = rec ? rec.items.filter((x) => ctx.selected && ctx.selected.has(x.regNo)) : [];
   sheets.push(sheet('08_추가평가검토', recCols, sel.map(recRow), [sel.length ? '사용자가 추가 평가 검토 대상으로 선택한 권리입니다.' : '선택한 추가 평가 검토 대상이 없습니다.']));
@@ -1596,6 +1662,293 @@ R.fileName = (ctx) => {
   const at = new Date();
   const name = ((ctx.result.meta && ctx.result.meta.repNames && ctx.result.meta.repNames[0]) || '결과').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
   return `${ctx.mode === 'mock' ? '[테스트데이터]_' : ''}IP사전검증_${name}_${U.today(at)}.xlsx`;
+};
+
+/* ---------------- 정량 유사도·연관 권리 추천 (지시서 §10) ---------------- */
+const S = IPV.sim = {};
+S.DEFAULT_WEIGHTS = { cls: 30, title: 20, abstract: 35, claims: 15 };
+S.PART_LABEL = { cls: 'IPC·CPC', title: '명칭', abstract: '요약', claims: '청구항', simCodes: '유사군', tmClass: '상품류', tmTitle: '상표 명칭', article: '물품명', dsClass: '디자인 분류' };
+S.TM_WEIGHTS = { simCodes: 50, tmClass: 30, tmTitle: 20 };
+S.DS_WEIGHTS = { article: 50, dsClass: 50 };
+S.DEFAULT_THRESHOLDS = { high: 80, mid: 60, low: 40 };
+S.MIN_COVERAGE = 50; // 데이터 충족률(가중치 기준) 50% 미만이면 분석 불가
+S.GRADES = {
+  HIGH: { code: 'HIGH', label: '우선 검토' }, MID: { code: 'MID', label: '추가 검토' }, REF: { code: 'REF', label: '참고' },
+  LOW: { code: 'LOW', label: '낮은 연관성' }, NA: { code: 'NA', label: '분석 불가' },
+};
+S.grade = (score, th) => (score == null ? S.GRADES.NA : score >= th.high ? S.GRADES.HIGH : score >= th.mid ? S.GRADES.MID : score >= th.low ? S.GRADES.REF : S.GRADES.LOW);
+S.round = (x) => Math.round(x * 1000) / 10; // 0~1 → 0~100 (소수 1자리)
+
+/** 비교용 텍스트 정규화: 가상 데이터 접두어·기호·공백 제거, 소문자 */
+S.norm = (t) => U.str(t).replace(/synthetic_/gi, '').replace(/<[^>]*>/g, ' ').toLowerCase().replace(/[^0-9a-z가-힣]+/g, ' ').trim();
+/** 문자 n-gram(2·3) 빈도: 한국어 띄어쓰기·붙여쓰기 차이를 없애기 위해 공백을 지운 문자열에서 자른다. */
+S.ngrams = function (text) {
+  const m = new Map();
+  const w = S.norm(text).replace(/ /g, '');
+  if (!w) return m;
+  if (w.length === 1) { m.set(w, 1); return m; }
+  for (const n of [2, 3]) for (let i = 0; i + n <= w.length; i++) { const g = w.slice(i, i + n); m.set(g, (m.get(g) || 0) + 1); }
+  return m;
+};
+S.idf = function (maps) {
+  const df = new Map();
+  maps.forEach((m) => m.forEach((_, k) => df.set(k, (df.get(k) || 0) + 1)));
+  const n = maps.length, idf = new Map();
+  df.forEach((d, k) => idf.set(k, Math.log((n + 1) / (d + 1)) + 1));
+  return idf;
+};
+/** TF-IDF 벡터(L2 정규화) */
+S.vec = function (m, idf) {
+  if (!m || !m.size) return null;
+  const v = new Map();
+  let norm = 0;
+  m.forEach((tf, k) => { const w = (1 + Math.log(tf)) * (idf.get(k) || 1); v.set(k, w); norm += w * w; });
+  norm = Math.sqrt(norm);
+  v.forEach((w, k) => v.set(k, w / norm));
+  return v;
+};
+/** 텍스트 점수 보정: 문자 n-gram 코사인은 같은 뜻의 다른 표현에서도 0.3~0.6에 머물러 초기 임계값(80/60/40) 척도에 맞추려고 제곱근을 쓴다(순위 불변, 실제 평가 데이터로 검증되지 않은 보정). */
+S.calib = (c) => (c == null ? null : Math.sqrt(Math.max(0, c)));
+S.cos = function (a, b) {
+  if (!a || !b) return null;
+  if (a.size > b.size) [a, b] = [b, a];
+  let s = 0;
+  a.forEach((w, k) => { const x = b.get(k); if (x) s += w * x; });
+  return Math.min(1, s);
+};
+/** IPC·CPC 코드 → 계층 [섹션, 클래스, 서브클래스, 메인그룹, 서브그룹] */
+S.clsLevels = function (code) {
+  const c = U.str(code).toUpperCase().replace(/\s+/g, '');
+  const m = /^([A-H])(\d{2})([A-Z])(\d{1,4})?(?:\/(\d{1,6}))?/.exec(c);
+  if (!m) return null;
+  const lv = [m[1], m[1] + m[2], m[1] + m[2] + m[3]];
+  if (m[4]) lv.push(lv[2] + ' ' + m[4]);
+  if (m[4] && m[5]) lv.push(lv[3] + '/' + m[5]);
+  return lv;
+};
+S.LEVEL_SCORE = [0.1, 0.3, 0.6, 0.8, 1.0];
+S.LEVEL_NAME = ['섹션', '클래스', '서브클래스', '메인그룹', '서브그룹'];
+/** 두 코드의 계층 일치도와 일치 수준 */
+S.codePair = function (a, b) {
+  let d = -1;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) { if (a[i] === b[i]) d = i; else break; }
+  return d < 0 ? { score: 0, depth: -1 } : { score: S.LEVEL_SCORE[d], depth: d, common: a[d] };
+};
+/** 분류 집합 유사도: 양방향 최대 일치의 평균 */
+S.clsSim = function (A, B) {
+  const la = A.map(S.clsLevels).filter(Boolean), lb = B.map(S.clsLevels).filter(Boolean);
+  if (!la.length || !lb.length) return null;
+  const common = new Map();
+  const side = (x, y) => x.reduce((sum, a) => {
+    let best = { score: 0, depth: -1 };
+    y.forEach((b) => { const p = S.codePair(a, b); if (p.score > best.score) best = p; });
+    if (best.depth >= 2) common.set(best.common, best.depth);
+    return sum + best.score;
+  }, 0) / x.length;
+  return { score: (side(la, lb) + side(lb, la)) / 2, common: Array.from(common.entries()).sort((p, q) => q[1] - p[1]).map(([c, d]) => ({ code: c, level: S.LEVEL_NAME[d] })) };
+};
+/** 키워드(공통 기술 키워드 표시용): 조사·일반어 제거한 2글자 이상 단어 */
+S.STOP = new Set(['장치', '방법', '시스템', '이를', '이용', '이용한', '포함', '포함하는', '구비', '제공', '그', '및', '상기', '위한', '대한', '있는', '하는', '단계', '구성', '것', '특징', '수', '본', '발명', '기술', '관한', '갖는', '또는', '각각', '제1항', '제2항', '있어서']);
+S.JOSA = /(으로써|으로서|에서는|에서|으로|에게|부터|까지|하여|하는|되는|하고|이며|이고|에|의|을|를|이|가|은|는|와|과|로|도|만|한|된)$/;
+/** 끝 글자가 조사처럼 보이지만 명사인 기술 용어(조사 제거 예외) */
+S.NOSTRIP = new Set(['해상도', '정확도', '속도', '온도', '밀도', '농도', '강도', '습도', '각도', '빈도', '유사도', '신뢰도', '감도', '순도', '점도', '경도', '투과도', '선명도', '휘도', '조도', '명도', '채도', '고도', '심도', '난이도', '전도', '정밀도', '민감도', '중요도', '복잡도', '활성도', '분산도',
+  '높이', '깊이', '길이', '넓이', '평가', '증가', '추가', '단가', '부가', '효과', '결과', '통과', '초과', '회로', '경로', '유로', '통로', '선로', '도로', '제한', '수은', '전자기', '노이즈']);
+S.keywords = function (text) {
+  const out = new Set();
+  S.norm(text).split(' ').forEach((w) => {
+    let t = w;
+    for (let i = 0; i < 2 && t.length > 2 && !S.NOSTRIP.has(t) && S.JOSA.test(t); i++) t = t.replace(S.JOSA, '');
+    if (t.length >= 2 && !S.STOP.has(t) && !/^\d+$/.test(t)) out.add(t);
+  });
+  return out;
+};
+S.jaccard = (a, b) => { if (!a.length || !b.length) return null; const A = new Set(a), B = new Set(b); let i = 0; A.forEach((x) => { if (B.has(x)) i++; }); return i / (A.size + B.size - i); };
+/** 디자인 분류(예: H415, H439A) 계층 일치: 대분류 문자 0.3, 앞 3자 0.6, 앞 4자 0.8, 전체 1.0 */
+S.dsClassSim = function (a, b) {
+  a = U.str(a).toUpperCase().trim(); b = U.str(b).toUpperCase().trim();
+  if (!a || !b) return null;
+  if (a === b) return 1;
+  let n = 0; while (n < Math.min(a.length, b.length) && a[n] === b[n]) n++;
+  return n >= 4 ? 0.8 : n >= 3 ? 0.6 : n >= 1 ? 0.3 : 0;
+};
+
+/**
+ * 권리 문서 준비. right: { regNo, kind, kindLabel, title, ipc[], cpc[], abstract, claims[], tmClass[], simCodes[], goodsNames[], articleName, designClass }
+ */
+S.prepare = function (rights) {
+  const fields = ['title', 'abstract', 'claims', 'goods', 'article'];
+  const grams = rights.map((r) => ({
+    title: S.ngrams(r.title), abstract: S.ngrams(r.abstract), claims: S.ngrams((r.claims || []).join(' ')),
+    goods: S.ngrams((r.goodsNames || []).join(' ')), article: S.ngrams(r.articleName || r.title),
+  }));
+  const idf = {};
+  fields.forEach((f) => { idf[f] = S.idf(grams.map((g) => g[f])); });
+  return rights.map((r, i) => ({
+    r, vec: Object.fromEntries(fields.map((f) => [f, S.vec(grams[i][f], idf[f])])),
+    cls: (r.ipc || []).concat(r.cpc || []), kw: S.keywords((r.title || '') + ' ' + (r.abstract || '')),
+  }));
+};
+/** 두 문서의 항목별 점수·가중 합(데이터 없는 항목은 제외하고 재정규화) */
+S.pair = function (a, b, weights) {
+  const parts = {}, extra = {};
+  const kind = a.r.kind === 'utility' ? 'patent' : a.r.kind;
+  if (kind === 'patent') {
+    const c = S.clsSim(a.cls, b.cls);
+    parts.cls = c ? c.score : null; extra.commonClasses = c ? c.common : [];
+    parts.title = S.calib(S.cos(a.vec.title, b.vec.title));
+    parts.abstract = S.calib(S.cos(a.vec.abstract, b.vec.abstract));
+    parts.claims = S.calib(S.cos(a.vec.claims, b.vec.claims));
+  } else if (kind === 'trademark') {
+    weights = S.TM_WEIGHTS;
+    parts.simCodes = S.jaccard(a.r.simCodes || [], b.r.simCodes || []);
+    parts.tmClass = S.jaccard(a.r.tmClass || [], b.r.tmClass || []);
+    parts.tmTitle = S.calib(S.cos(a.vec.title, b.vec.title));
+    extra.commonClasses = (a.r.tmClass || []).filter((x) => (b.r.tmClass || []).includes(x)).map((x) => ({ code: x + '류', level: '상품류' }))
+      .concat((a.r.simCodes || []).filter((x) => (b.r.simCodes || []).includes(x)).map((x) => ({ code: x, level: '유사군' })));
+  } else {
+    weights = S.DS_WEIGHTS;
+    parts.article = S.calib(S.cos(a.vec.article, b.vec.article));
+    parts.dsClass = S.dsClassSim(a.r.designClass, b.r.designClass);
+    extra.commonClasses = a.r.designClass && a.r.designClass === b.r.designClass ? [{ code: a.r.designClass, level: '디자인 분류' }] : [];
+  }
+  let wsum = 0, wall = 0, acc = 0;
+  Object.keys(weights).forEach((k) => { const w = +weights[k] || 0; wall += w; if (parts[k] != null) { wsum += w; acc += w * parts[k]; } });
+  const coverage = wall ? (wsum / wall) * 100 : 0;
+  const kw = Array.from(a.kw).filter((x) => b.kw.has(x));
+  return { score: wsum && coverage >= S.MIN_COVERAGE ? S.round(acc / wsum) : null, parts, coverage: Math.round(coverage), keywords: kw, commonClasses: extra.commonClasses, weights };
+};
+S.sameGroup = (a, b) => (a === 'utility' ? 'patent' : a) === (b === 'utility' ? 'patent' : b);
+
+/** 사용자 입력 가중치·임계값 검사. 반환 { ok, weights, thresholds, errors[], sum } */
+S.checkSettings = function (w, th) {
+  const errors = [];
+  const num = (v) => (v === '' || v == null ? NaN : Number(v));
+  const weights = {}, thresholds = {};
+  Object.keys(S.DEFAULT_WEIGHTS).forEach((k) => {
+    const v = num(w[k]);
+    if (!Number.isFinite(v) || v < 0 || v > 100 || Math.floor(v) !== v) errors.push(`${S.PART_LABEL[k]} 가중치는 0~100 사이 정수여야 합니다.`);
+    weights[k] = v;
+  });
+  const sum = Object.values(weights).reduce((n, v) => n + (Number.isFinite(v) ? v : 0), 0);
+  if (!errors.length && sum !== 100) errors.push(`가중치 합계가 ${sum}%입니다. 합계를 100%로 맞추세요.`);
+  ['high', 'mid', 'low'].forEach((k) => {
+    const v = num(th[k]);
+    if (!Number.isFinite(v) || v < 1 || v > 100) errors.push('임계값은 1~100 사이 숫자여야 합니다.');
+    thresholds[k] = v;
+  });
+  if (!errors.length && !(thresholds.high > thresholds.mid && thresholds.mid > thresholds.low)) errors.push('임계값은 우선 검토 > 추가 검토 > 참고 순서로 커야 합니다.');
+  return { ok: !errors.length, weights, thresholds, errors: U.uniq(errors), sum };
+};
+/** 아직 받지 않은(캐시에 없는) 호출 수 */
+S.pendingCalls = (session, plan) => plan.calls.filter(([op, q]) => !session || !session.isCached(op, q)).length;
+
+/**
+ * 미제출 권리(candidates)별 제출 권리(submitted)와의 유사도 → 추천 목록
+ * opts: { weights, thresholds, onProgress, signal }
+ */
+S.recommend = async function (submitted, candidates, opts) {
+  opts = opts || {};
+  const weights = Object.assign({}, S.DEFAULT_WEIGHTS, opts.weights || {});
+  const th = Object.assign({}, S.DEFAULT_THRESHOLDS, opts.thresholds || {});
+  const docs = S.prepare(submitted.concat(candidates));
+  const subDocs = docs.slice(0, submitted.length), candDocs = docs.slice(submitted.length);
+  const items = [];
+  for (let i = 0; i < candDocs.length; i++) {
+    if (opts.signal && opts.signal.aborted) break;
+    const c = candDocs[i];
+    const pairs = subDocs.filter((s) => S.sameGroup(s.r.kind, c.r.kind) && s.r.regNo !== c.r.regNo).map((s) => Object.assign({ s }, S.pair(c, s, weights)));
+    const scored = pairs.filter((p) => p.score != null).sort((p, q) => q.score - p.score);
+    const best = scored[0] || null;
+    const bestCov = best ? best.coverage : (pairs.length ? Math.max(...pairs.map((p) => p.coverage)) : 0);
+    const item = {
+      regNo: c.r.regNo, appNo: c.r.appNo, kind: c.r.kind, kindLabel: N.KIND_LABEL[c.r.kind], title: c.r.title,
+      score: best ? best.score : null, avg: scored.length ? Math.round((scored.reduce((n, p) => n + p.score, 0) / scored.length) * 10) / 10 : null,
+      best: best ? { regNo: best.s.r.regNo, title: best.s.r.title, score: best.score } : null,
+      top3: scored.slice(0, 3).map((p) => ({ regNo: p.s.r.regNo, title: p.s.r.title, score: p.score })),
+      commonClasses: best ? best.commonClasses.map((x) => `${x.code}(${x.level})`) : [],
+      keywords: best ? best.keywords.slice(0, 8) : [],
+      parts: best ? best.parts : null, partWeights: best ? best.weights : null, coverage: pairs.length ? bestCov : null,
+      compared: pairs.length, multi: scored.filter((p) => p.score >= th.mid).length,
+    };
+    item.grade = !pairs.length ? Object.assign({}, S.GRADES.NA, { label: '분석 불가(비교할 같은 종류 제출 권리 없음)' }) : S.grade(item.score, th);
+    item.partsText = item.parts ? Object.entries(item.parts).map(([k, v]) => `${S.PART_LABEL[k]} ${v == null ? '자료 없음' : S.round(v)}`).join(', ') : '';
+    item.reasons = S.reasons(item, best, th);
+    items.push(item);
+    if (opts.onProgress && (i % 50 === 0 || i === candDocs.length - 1)) { opts.onProgress(i + 1, candDocs.length); await U.sleep(0); }
+  }
+  items.sort((a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || (a.regNo < b.regNo ? -1 : 1));
+  items.forEach((x, i) => { x.rank = x.score == null ? '' : i + 1; });
+  const byReg = Object.fromEntries(items.map((x) => [x.regNo, x]));
+  return {
+    items, byReg, settings: { weights, thresholds: th },
+    aborted: !!(opts.signal && opts.signal.aborted),
+    notes: [
+      `가중치: IPC·CPC ${weights.cls}%, 명칭 ${weights.title}%, 요약 ${weights.abstract}%, 청구항 ${weights.claims}% (자료 없는 항목은 제외하고 재정규화). 데이터 충족률 ${S.MIN_COVERAGE}% 미만은 분석 불가.`,
+      `추천 등급: 우선 검토 ${th.high}점 이상, 추가 검토 ${th.mid}점 이상, 참고 ${th.low}점 이상, 그 미만 낮은 연관성. 초기 설정값이며 실제 가치평가 데이터로 검증된 기준이 아닙니다.`,
+      '유사도는 문자 n-gram(2·3글자) TF-IDF 코사인 유사도(제곱근 보정)와 기술분류 계층 일치도로 계산한 값이며, 경제적 가치·권리범위 중복·침해·담보 적격성을 뜻하지 않습니다. 보정 방식과 임계값은 실제 가치평가 데이터로 검증되지 않았습니다.',
+      '상표(유사군·상품류·명칭)와 디자인(물품명·분류)은 기초 연관성만 산출하며 서로 다른 권리 종류끼리는 비교하지 않습니다.',
+    ],
+  };
+};
+/** 추천 사유(확인된 정량 결과만 서술, 상호보완성·제품 적용은 단정하지 않음) */
+S.reasons = function (item, best, th) {
+  if (!best) return [item.compared ? '비교에 필요한 자료가 부족해 점수를 산출하지 않았습니다.' : '비교할 같은 종류의 제출 권리가 없습니다.'];
+  const out = [];
+  const ref = `제출 권리 ${N.display('registration', best.s.r.regNo)}`;
+  const lv = best.commonClasses[0];
+  if (lv && ['서브그룹', '메인그룹'].includes(lv.level)) out.push(`${ref}와 동일한 세부 기술분류(${lv.code})에 속함.`);
+  else if (lv && lv.level === '서브클래스') out.push(`${ref}와 동일한 IPC 서브클래스(${lv.code})에 해당함.`);
+  else if (lv) out.push(`${ref}와 ${lv.level}(${lv.code})이 일치함.`);
+  if (best.keywords.length >= 3) out.push(`발명의 명칭·요약문에서 공통 기술 키워드 ${best.keywords.length}개 확인됨(${best.keywords.slice(0, 5).join(', ')}).`);
+  if (item.multi >= 2) out.push(`제출 권리 ${item.multi}건과 ${th.mid}점 이상의 유사도를 보임.`);
+  const p = best.parts;
+  if (p.abstract != null && p.abstract >= 0.7) out.push('요약문 텍스트 유사도가 높음.');
+  if (!out.length) out.push(`가장 유사한 ${ref}와의 정량 유사도 ${best.score}점.`);
+  return out;
+};
+
+/* 유사도 분석에 쓸 상세 자료 수집(세션 캐시 사용) */
+/** 분석 대상 목록과 추가 호출 계획 */
+S.plan = function (cmp, opts) {
+  opts = opts || {};
+  const subRows = cmp.rows.filter((r) => r.regNo && ['OK', 'CHECK', 'SCOPE'].includes(r.category.code) && r.held);
+  const cand = cmp.unsubmitted;
+  const isPat = (r) => r.kind === 'patent' || r.kind === 'utility';
+  const calls = [];
+  subRows.forEach((r) => { if (isPat(r) && r.appNo) calls.push(['patent.biblio', { applicationNumber: r.appNo }]); });
+  if (opts.claims) cand.forEach((r) => { if (isPat(r) && r.appNo) calls.push(['patent.claim', { applicationNumber: r.appNo }]); });
+  if (opts.cpc) subRows.concat(cand).forEach((r) => { if (isPat(r) && r.appNo) calls.push(['patent.cpc', { applicationNumber: r.appNo }]); });
+  subRows.concat(cand).forEach((r) => { if (r.kind === 'trademark' && r.appNo) calls.push(['trademark.goods', { applicationNumber: r.appNo }]); });
+  return { subRows, cand, calls };
+};
+S.collect = async function (session, plan, opts) {
+  opts = opts || {};
+  const fetched = {};
+  const res = await U.pool(plan.calls, session.concurrency, async ([op, q]) => {
+    const r = await session.call(op, q);
+    fetched[op + ':' + q.applicationNumber] = r;
+    return r;
+  }, { signal: session.abort.signal, onProgress: opts.onProgress });
+  const failures = res.filter((r) => !r || !r.ok).length;
+  const get = (op, app) => { const r = fetched[op + ':' + app]; return r && r.ok ? r : null; };
+  const toDoc = (row, isCand) => {
+    const it = row.item || {};
+    const d = { regNo: row.regNo, appNo: row.appNo, kind: row.kind, title: row.title || it.title || '', ipc: [], cpc: [], abstract: '', claims: [], tmClass: it.tmClass || [], simCodes: [], goodsNames: [], articleName: it.articleName || '', designClass: it.designClass || '' };
+    if (row.kind === 'patent' || row.kind === 'utility') {
+      if (isCand) { d.ipc = it.ipc || []; d.abstract = it.abstract || ''; }
+      const b = !isCand && get('patent.biblio', row.appNo);
+      if (b) { const pb = K.parsePatentBiblio(b.doc); d.ipc = pb.ipc; d.abstract = pb.abstract; d.claims = pb.claims; d.title = d.title || pb.title; }
+      const c = isCand && get('patent.claim', row.appNo);
+      if (c) d.claims = K.parseClaims(c.doc);
+      const p = get('patent.cpc', row.appNo);
+      if (p) d.cpc = K.parseCpc(p.doc);
+    } else if (row.kind === 'trademark') {
+      const g = get('trademark.goods', row.appNo);
+      if (g) { const goods = K.parseTmGoods(g.doc); d.simCodes = U.uniq(goods.map((x) => x.sim).filter(Boolean)); d.goodsNames = goods.map((x) => x.name); if (!d.tmClass.length) d.tmClass = U.uniq(goods.map((x) => x.cls)); }
+    }
+    return d;
+  };
+  return { submitted: plan.subRows.map((r) => toDoc(r, false)), candidates: plan.cand.map((r) => toDoc(r, true)), failures, aborted: !!res.aborted };
 };
 
 root.IPV = IPV;
@@ -1820,6 +2173,7 @@ function resetAfterInput() {
   $('result-empty').classList.remove('hidden');
   ['sec-collect', 'sec-result', 'sec-extra'].forEach((id) => enable(id, false));
   $('btn-count').disabled = true;
+  if (typeof resetSim === 'function') resetSim();
   hideMsg('lookup-msg'); hideMsg('collect-msg');
 }
 function lookupEstimate(prep) {
@@ -1942,6 +2296,7 @@ async function runVerify(pg) {
   const cmp = E.compare({ prep: state.input, lookups: state.lookups, custs: state.custs, repNames: state.repNames, verified, candidates: all.items, search: all, kinds: state.kinds, soleOnly: soleOnly(), aborted, today: s.today });
   cmp.meta = { calls: s.calls, cacheHits: s.cacheHits, aborted, searchErrors: all.errors, kinds: state.kinds.slice(), soleOnly: soleOnly(), custs: state.custs.slice(), repNames: state.repNames.slice(), mode: transport.mode, at: new Date() };
   state.result = cmp;
+  resetSim();
   return { all, cmp };
 }
 $('btn-verify').addEventListener('click', async () => {
@@ -2102,6 +2457,136 @@ $('btn-xlsx').addEventListener('click', () => {
     showMsg('xlsx-msg', 'ok', '엑셀 파일을 만들었습니다(10개 시트). 브라우저의 다운로드 폴더를 확인하세요.');
   } catch (e) { console.error('[IPV] 엑셀 생성 실패', e && e.name); showMsg('xlsx-msg', 'bad', '엑셀 파일을 만들지 못했습니다: ' + (e && e.message ? e.message : String(e))); }
 });
+
+/* ---------------- 6단계: 연관 권리 추천(정량 유사도) ---------------- */
+const SIM = IPV.sim;
+const W_IDS = { cls: 'w-cls', title: 'w-title', abstract: 'w-abstract', claims: 'w-claims' };
+const TH_IDS = { high: 'th-high', mid: 'th-mid', low: 'th-low' };
+const simView = { grade: '', open: new Set() };
+function readSettings() {
+  const w = {}, th = {};
+  Object.entries(W_IDS).forEach(([k, id]) => { w[k] = $(id).value.trim(); });
+  Object.entries(TH_IDS).forEach(([k, id]) => { th[k] = $(id).value.trim(); });
+  const chk = SIM.checkSettings(w, th);
+  Object.entries(W_IDS).forEach(([k, id]) => { const v = chk.weights[k]; $(id).classList.toggle('bad', !Number.isInteger(v) || v < 0 || v > 100 || chk.sum !== 100); });
+  Object.values(TH_IDS).forEach((id) => $(id).classList.toggle('bad', chk.errors.some((e) => e.includes('임계값'))));
+  $('w-sum').textContent = `합계 ${chk.sum}%`;
+  $('w-sum').className = 'small ' + (chk.sum === 100 ? 'muted' : 'bad-text');
+  return chk;
+}
+function simOpts() { return { claims: $('opt-claims').checked, cpc: $('opt-cpc').checked }; }
+function simEstimate() {
+  if (!state.result) { $('btn-sim').disabled = true; return; }
+  const plan = SIM.plan(state.result, simOpts());
+  const pend = SIM.pendingCalls(state.session, plan);
+  const subN = plan.subRows.length, candN = plan.cand.length;
+  $('btn-sim').disabled = !candN || !subN;
+  $('sim-estimate').textContent = !candN ? '미제출 보유 권리가 없어 추천할 대상이 없습니다.'
+    : !subN ? '비교할 제출 권리(현재 보유 확인)가 없습니다.'
+    : `제출 권리 ${subN}건 × 미제출 권리 ${candN}건 비교. 추가 호출 약 ${pend}회(제출 특허 서지 1회/건` + (simOpts().claims ? ', 미제출 청구항 1회/건' : '') + (simOpts().cpc ? ', CPC 1회/건' : '') + ', 상표 지정상품 1회/건, 이미 받은 자료는 다시 받지 않음).';
+}
+function resetSim() {
+  state.recommend = null; state.selectedRec = null; state.simDocs = null; simView.open.clear();
+  $('sim-box').classList.add('hidden'); hideMsg('sim-msg'); hideMsg('sel-msg');
+  simEstimate();
+}
+async function recompute(silent) {
+  const chk = readSettings();
+  if (!state.simDocs) return;
+  if (!chk.ok) { showMsg('sim-msg', 'warn', chk.errors.join('\n') + '\n설정을 고칠 때까지 이전 결과를 유지합니다.'); return; }
+  const prevSel = state.selectedRec || new Set();
+  const rec = await SIM.recommend(state.simDocs.submitted, state.simDocs.candidates, { weights: chk.weights, thresholds: chk.thresholds });
+  state.recommend = rec;
+  state.selectedRec = new Set(Array.from(prevSel).filter((r) => rec.byReg[r]));
+  if (!silent) showMsg('sim-msg', 'ok', '바뀐 설정으로 다시 계산했습니다(추가 호출 없음).');
+  renderSim();
+  if (state.result) renderResult(state.result);
+}
+let recomputeTimer = null;
+document.querySelectorAll('.sim-w, .sim-th').forEach((el) => el.addEventListener('input', () => {
+  clearTimeout(recomputeTimer);
+  recomputeTimer = setTimeout(() => { if (state.simDocs) recompute(false); else readSettings(); }, 300);
+}));
+['opt-claims', 'opt-cpc'].forEach((id) => $(id).addEventListener('change', simEstimate));
+$('btn-sim-default').addEventListener('click', () => {
+  Object.entries(W_IDS).forEach(([k, id]) => { $(id).value = SIM.DEFAULT_WEIGHTS[k]; });
+  Object.entries(TH_IDS).forEach(([k, id]) => { $(id).value = SIM.DEFAULT_THRESHOLDS[k]; });
+  if (state.simDocs) recompute(false); else readSettings();
+});
+$('btn-sim').addEventListener('click', async () => {
+  const chk = readSettings();
+  if (!chk.ok) { showMsg('sim-msg', 'warn', chk.errors.join('\n')); return; }
+  const s = state.session;
+  if (!s || !state.result) return;
+  s.newJob();
+  const plan = SIM.plan(state.result, simOpts());
+  const before = s.calls;
+  const pg = progress('sim-progress');
+  pg.onCancel(() => s.cancel());
+  pg.start(plan.calls.length || 1, '상세 자료 받는 중...');
+  $('btn-sim').disabled = true;
+  try {
+    const docs = await SIM.collect(s, plan, { onProgress: (d, t) => pg.set(d, t, `상세 자료 ${d} / ${t} (새 호출 ${s.calls - before}회)`) });
+    if (docs.aborted) { showMsg('sim-msg', 'warn', `취소했습니다. 받은 자료(새 호출 ${s.calls - before}회)는 다시 실행할 때 재사용합니다.`); return; }
+    state.simDocs = docs;
+    pg.set(0, 1, '유사도 계산 중...');
+    await recompute(true);
+    const rec = state.recommend;
+    const hi = rec.items.filter((x) => ['HIGH', 'MID'].includes(x.grade.code)).length;
+    showMsg('sim-msg', docs.failures ? 'warn' : 'ok', `분석 완료: 미제출 권리 ${rec.items.length}건 중 추가 평가 추천(우선·추가 검토) ${hi}건. 새 호출 ${s.calls - before}회.`
+      + (docs.failures ? ` 상세 자료 ${docs.failures}건을 받지 못해 해당 항목은 자료 없음으로 계산했습니다(데이터 충족률 참고).` : ''));
+  } finally { pg.done(); simEstimate(); refreshHealth(); }
+});
+function gradeBadge(g) { return h('span', { class: 'badge ' + ({ HIGH: 'ok', MID: 'ok', REF: 'info', LOW: 'info', NA: 'warn' }[g.code] || 'info') }, g.label); }
+function renderSim() {
+  const rec = state.recommend;
+  if (!rec) return;
+  $('sim-box').classList.remove('hidden');
+  const sel = state.selectedRec || (state.selectedRec = new Set());
+  const rows = rec.items.filter((x) => !simView.grade || x.grade.code === simView.grade);
+  const body = [];
+  rows.forEach((x) => {
+    const chk = h('input', { type: 'checkbox', class: 'rec-chk', value: x.regNo, 'aria-label': '추가 평가 검토 대상으로 선택' });
+    chk.checked = sel.has(x.regNo);
+    chk.addEventListener('click', (ev) => ev.stopPropagation());
+    chk.addEventListener('change', () => { if (chk.checked) sel.add(x.regNo); else sel.delete(x.regNo); tr.classList.toggle('sel', chk.checked); renderSelCount(); });
+    const tr = h('tr', { class: 'clickable' + (chk.checked ? ' sel' : ''), title: '눌러서 상세정보 펼치기' },
+      h('td', { class: 'stick1' }, chk), h('td', {}, String(x.rank || '')), h('td', { class: 'num' }, regDisp(x.regNo), copyBtn(regDisp(x.regNo))), h('td', {}, x.kindLabel), h('td', {}, x.title || ''),
+      h('td', { class: 'score' }, x.score == null ? '—' : String(x.score)), h('td', {}, gradeBadge(x.grade), x.multi >= 2 ? h('span', { class: 'flag' }, `제출 ${x.multi}건과 유사`) : null),
+      h('td', { class: 'small' }, x.best ? `${regDisp(x.best.regNo)} ${x.best.title}` : ''), h('td', { class: 'small' }, (x.commonClasses || []).join(', ')),
+      h('td', { class: 'small' }, (x.keywords || []).join(', ')), h('td', { class: 'small' }, x.partsText || ''), h('td', {}, x.coverage == null ? '' : x.coverage + '%'),
+      h('td', { class: 'small' }, (x.reasons || []).join(' ')));
+    tr.addEventListener('click', () => { if (simView.open.has(x.regNo)) simView.open.delete(x.regNo); else simView.open.add(x.regNo); renderSim(); });
+    body.push(tr);
+    if (simView.open.has(x.regNo)) {
+      const kv = (k, v) => [h('b', {}, k), h('span', {}, v || '—')];
+      body.push(h('tr', { class: 'detail' }, h('td', { colspan: '13' }, h('div', { class: 'kv small' },
+        kv('평균 유사도', x.avg == null ? '' : String(x.avg)),
+        kv('상위 3개 제출 권리', (x.top3 || []).map((t) => `${regDisp(t.regNo)} ${t.title} (${t.score}점)`).join(' / ')),
+        kv('비교한 제출 권리', `${x.compared}건(같은 종류만)`),
+        kv('가중치(적용)', x.partWeights ? Object.entries(x.partWeights).map(([k, v]) => `${SIM.PART_LABEL[k]} ${v}%`).join(', ') : '')))));
+    }
+  });
+  $('sim-table').replaceChildren(table(['선택', '순위', '등록번호', '종류', '권리 명칭', '유사도', '추천 등급', '가장 유사한 제출 권리', '일치 분류', '공통 키워드', '항목별 유사도', '데이터 충족률', '추천 사유'].map((t, i) => h('th', { class: i === 0 ? 'stick1' : '' }, t)), body));
+  $('sim-count').textContent = `${rows.length}건`;
+  $('sim-notes').textContent = rec.notes.map((n) => '· ' + n).join('\n') + (transport.mode === 'mock' ? '\n· 테스트 데이터(synthetic_)로 계산한 결과입니다.' : '');
+  renderSelCount();
+}
+function renderSelCount() {
+  const n = state.selectedRec ? state.selectedRec.size : 0;
+  $('sel-count').textContent = `추가 평가 검토 대상 ${n}건 선택`;
+  $('btn-sel-xlsx').disabled = n === 0;
+}
+$('sim-grade').addEventListener('change', (ev) => { simView.grade = ev.target.value; renderSim(); });
+$('btn-sel-xlsx').addEventListener('click', () => {
+  try {
+    const ctx = reportCtx();
+    const bytes = IPV.xlsx.write(IPV.report.buildSelectedSheets(ctx), { title: '추가 평가 검토 대상' });
+    downloadBytes(bytes, IPV.report.selectedFileName(ctx));
+    showMsg('sel-msg', 'ok', `선택한 ${ctx.selected.size}건을 별도 엑셀 파일로 만들었습니다. 전체 결과 엑셀의 08_추가평가검토 시트에도 들어갑니다.`);
+  } catch (e) { console.error('[IPV] 선택 권리 엑셀 생성 실패', e && e.name); showMsg('sel-msg', 'bad', '엑셀 파일을 만들지 못했습니다: ' + (e && e.message ? e.message : String(e))); }
+});
+readSettings();
 
 /* ---------------- 상단바: 이용 안내·전체 초기화 ---------------- */
 $('btn-help').addEventListener('click', () => { $('sec-help').classList.toggle('hidden'); });

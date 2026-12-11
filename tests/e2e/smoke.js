@@ -60,6 +60,36 @@ async function fullFlow(page, sampleText) {
   await page.click('#result-table tbody tr');
   assert.match(await page.textContent('#result-table tr.detail'), /근질권설정등록/);
   await page.fill('#tbl-search', '');
+  // 6단계: 연관 권리 추천
+  assert.match(await page.textContent('#result-cards'), /분석 전/);
+  await page.waitForSelector('#btn-sim:not([disabled])');
+  assert.match(await page.textContent('#sim-estimate'), /미제출 권리 5건 비교. 추가 호출 약 \d+회/);
+  await page.click('#btn-sim');
+  await page.waitForSelector('#sim-box:not(.hidden)', { timeout: 20000 });
+  assert.match(await page.textContent('#sim-msg'), /분석 완료: 미제출 권리 5건/);
+  assert.equal(await page.$$eval('#sim-table tbody tr', (t) => t.length), 5);
+  const top = await page.$$eval('#sim-table tbody tr:first-child td', (tds) => tds.map((t) => t.textContent));
+  assert.match(top[2], /^10-9990003/, top.join('|'));
+  assert.ok(/우선 검토|추가 검토/.test(top[6]), top[6]);
+  assert.doesNotMatch(await page.textContent('#result-cards'), /분석 전/);
+  await page.click('#result-tabs button:nth-child(5)'); // 추가 평가 추천 탭
+  assert.ok((await page.$$eval('#result-table tbody tr', (t) => t.length)) >= 1);
+  await page.click('#result-tabs button:nth-child(1)');
+  // 가중치 검사·재계산(추가 호출 없음)
+  await page.fill('#w-cls', '31');
+  await page.waitForSelector('#sim-msg.warn');
+  assert.match(await page.textContent('#sim-msg'), /합계가 101%/);
+  await page.fill('#w-cls', '30');
+  await page.waitForSelector('#sim-msg.ok');
+  assert.match(await page.textContent('#sim-msg'), /추가 호출 없음/);
+  // 상세 펼치기·선택·선택 권리 다운로드
+  await page.click('#sim-table tbody tr:first-child td:nth-child(5)');
+  assert.match(await page.textContent('#sim-table tr.detail'), /상위 3개 제출 권리/);
+  assert.ok(await page.isDisabled('#btn-sel-xlsx'));
+  await page.check('#sim-table tbody tr:first-child .rec-chk');
+  assert.match(await page.textContent('#sel-count'), /1건 선택/);
+  const [sdl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-sel-xlsx')]);
+  assert.match(sdl.suggestedFilename(), /추가평가검토_synthetic_가상테크_주식회사_\d{8}\.xlsx$/);
   // 엑셀 다운로드
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-xlsx')]);
   const file = path.join(require('os').tmpdir(), `ipv_e2e_${process.pid}_${Date.now()}.xlsx`);
@@ -106,10 +136,10 @@ async function fullFlow(page, sampleText) {
       assert.ok(!html.includes('UIKEY_abcdefgh') && !html.includes('E2EKEY_1234567890'), 'Key가 화면에 남음');
       const dl = await fullFlow(page, sample);
       assert.match(dl.name, /^IP사전검증_synthetic_가상테크_주식회사_\d{8}\.xlsx$/);
-      const xl = require('child_process').execFileSync('python3', ['-c', 'import sys,openpyxl; wb=openpyxl.load_workbook(sys.argv[1]); print(len(wb.sheetnames), wb["01_검증요약"]["B4"].value)', dl.file], { encoding: 'utf8' });
-      assert.match(xl, /^10 실제 조회/);
+      const xl = require('child_process').execFileSync('python3', ['-c', 'import sys,openpyxl; wb=openpyxl.load_workbook(sys.argv[1]); s8=[c.value for r in wb["08_추가평가검토"].iter_rows() for c in r]; print(len(wb.sheetnames), wb["01_검증요약"]["B4"].value, "10-9990003" in s8)', dl.file], { encoding: 'utf8' });
+      assert.match(xl, /^10 실제 조회.* True\s*$/);
       assert.deepEqual(issues, [], 'CSP 위반·콘솔 오류: ' + issues.join(' | '));
-      results.push('실제 조회 모드(가짜 업스트림): 연결·Key·번호 확인·전체 검증 흐름 통과');
+      results.push('실제 조회 모드(가짜 업스트림): 연결·Key·번호 확인·전체 검증·연관 권리 추천 흐름 통과');
       await page.close();
     }
     // 2) 테스트 모드(file://)
