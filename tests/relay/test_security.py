@@ -199,3 +199,24 @@ def test_config_rejects_rate_over_50(rate):
 
 def test_server_socket_bound_to_loopback(relay):
     assert relay.server.server_address[0] == "127.0.0.1"
+
+
+def test_upstream_allowlist_has_no_llm_hosts():
+    """지시서 §11.2: 초기 버전의 허용 목록에는 어떤 LLM 호스트도 넣지 않는다."""
+    from relay import kipris
+    assert set(kipris.UPSTREAMS) == {"kipris"}
+    assert all(op.upstream == "kipris" for op in kipris.OPERATIONS.values())
+    text = " ".join(kipris.UPSTREAMS.values()).lower() + " " + Config().upstream_base.lower()
+    for host in ("openai", "anthropic", "claude", "gemini", "googleapis", "generativelanguage"):
+        assert host not in text
+    assert Config().upstream_base == "https://plus.kipris.or.kr"
+
+
+def test_unknown_upstream_refused():
+    import dataclasses
+    from relay import kipris
+    op = dataclasses.replace(kipris.OPERATIONS["reg.info"], upstream="llm")
+    client = kipris.KiprisClient(Config())
+    with pytest.raises(kipris.RelayError) as e:
+        client.build_url(op, [("registrationNumber", "1012345670000")], "synthetic_x")
+    assert e.value.code == "OPERATION_NOT_ALLOWED"

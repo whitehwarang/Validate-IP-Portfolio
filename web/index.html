@@ -86,6 +86,8 @@ tr.sel td { background: var(--brand-weak); }
 .tabs button.active { background: var(--brand); color: #fff; border-color: var(--brand); }
 .tablewrap.tall { max-height: 620px; }
 .numin { width: 64px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset[disabled] { opacity: .6; }
 .bad-text { color: var(--bad); }
 .score { font-variant-numeric: tabular-nums; font-weight: 700; }
 input.bad { border-color: var(--bad); background: var(--bad-weak); }
@@ -112,6 +114,7 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
   <span id="mode-badge" class="badge mode-mock">확인 중</span>
   <span class="spacer"></span>
   <span id="key-badge" class="badge info">API Key 확인 중</span>
+  <button id="btn-llm" type="button" title="LLM 연계 설정(향후 지원 예정)">LLM 설정</button>
   <button id="btn-help" type="button">이용 안내</button>
   <button id="btn-reset" type="button" title="입력과 결과를 모두 지웁니다(API Key는 유지)">전체 초기화</button>
   <button id="btn-shutdown" type="button" title="로컬 중계기를 종료합니다">프로그램 종료</button>
@@ -131,8 +134,35 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
         <li>3단계에서 제출 권리의 등록사항을 조회해 현재 권리자를 집계하고, 대표 권리자의 특허고객번호를 확정합니다. 같은 명칭이라도 자동으로 합치지 않으며, 같은 권리자임을 확인한 경우에만 여러 번호를 함께 선택합니다.</li>
         <li>4단계에서 권리 종류와 공동소유 조건을 고르고 [후보 건수 확인] → 예상 호출 수 확인 → [전체 확인 시작]을 누릅니다. 후보 전체의 현재 권리자를 권리별로 확인합니다(초당 50회 이하).</li>
         <li>5단계에서 결과를 확인하고 엑셀로 내려받습니다. 실패한 건만 다시 조회할 수 있습니다.</li>
+        <li>6단계에서 미제출 보유 권리와 제출 권리의 정량 유사도를 계산해 추가 평가 검토 대상을 고릅니다. 가중치·임계값을 바꾸면 추가 호출 없이 다시 계산하며, 선택한 권리만 따로 엑셀로 내려받을 수 있습니다. LLM 연계는 향후 지원 예정이며 현재는 호출하지 않습니다.</li>
       </ol>
       <p>주의: 이 결과는 공식 등록원부 확인을 대체하지 않습니다. 특허고객번호 검색은 출원인 기준이라 양수받은 권리는 미제출 목록에서 빠질 수 있습니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가로 표시합니다.</p>
+    </div>
+  </section>
+
+  <section class="card hidden" id="sec-llm">
+    <h2>LLM 설정 <span class="badge warn">향후 지원 예정</span><span class="grow"></span><button id="btn-llm-close" type="button">닫기</button></h2>
+    <div class="body">
+      <div class="small muted">이 버전은 LLM을 호출하지 않습니다. 아래 항목은 향후 의미 기반 연관성 분석을 붙이기 위한 자리이며 모두 비활성 상태입니다. 입력값은 저장·전송하지 않고, 중계기 허용 목록에도 LLM 서비스가 없습니다.</div>
+      <fieldset id="llm-fields" disabled>
+        <div class="row">
+          <label class="lbl" for="llm-provider">제공자</label>
+          <select id="llm-provider"></select>
+          <label class="lbl" for="llm-model">모델명</label>
+          <input id="llm-model" type="text" autocomplete="off" spellcheck="false" placeholder="향후 지원 예정">
+        </div>
+        <div class="row">
+          <label class="lbl" for="llm-key">API Key</label>
+          <input id="llm-key" class="grow" type="password" autocomplete="off" spellcheck="false" placeholder="향후 지원 예정(현재 입력 불가)">
+          <button id="btn-llm-key-toggle" type="button">표시</button>
+        </div>
+        <div class="row">
+          <label class="lbl" for="llm-endpoint">API Endpoint</label>
+          <input id="llm-endpoint" class="grow" type="text" autocomplete="off" spellcheck="false" placeholder="사용자 지정·OpenAI 호환 API에만 사용(향후 지원 예정)">
+          <button id="btn-llm-reset" type="button">설정 초기화</button>
+        </div>
+      </fieldset>
+      <div class="small muted">향후 연계 시에도 외부 데이터 전송 동의, API Key 보안(중계기 메모리 보관), 중계기 허용 목록 추가 범위를 별도로 검증한 뒤에만 켭니다. LLM 분석 결과는 정량 유사도 결과와 별도 항목으로 표시합니다.</div>
     </div>
   </section>
 
@@ -1951,6 +1981,46 @@ S.collect = async function (session, plan, opts) {
   return { submitted: plan.subRows.map((r) => toDoc(r, false)), candidates: plan.cand.map((r) => toDoc(r, true)), failures, aborted: !!res.aborted };
 };
 
+/* ---------------- 향후 LLM 연계 공통 인터페이스 (지시서 §11, 현재 비활성) ---------------- */
+/*
+ * 제공자별 요청·응답 형식 차이를 여기서 흡수한다. 이 버전은 어떤 LLM도 호출하지 않으며
+ * (ENABLED=false), 호출 함수는 항상 LLM_DISABLED를 돌려준다. 향후 호출도 반드시 로컬 중계기를
+ * 경유하며(브라우저 → 중계기 → 제공자), Key는 중계기 메모리에만 둔다. 형식 변환 함수는 아직
+ * 실제 서비스로 검증하지 않았다(미검증).
+ */
+const L = IPV.llm = {};
+L.ENABLED = false;
+L.PROVIDERS = [
+  { id: 'openai', label: 'OpenAI', format: 'openai-chat', needsEndpoint: false },
+  { id: 'anthropic', label: 'Anthropic Claude', format: 'anthropic-messages', needsEndpoint: false },
+  { id: 'gemini', label: 'Google Gemini', format: 'gemini-generate', needsEndpoint: false },
+  { id: 'custom', label: '사용자 지정 API', format: 'custom', needsEndpoint: true },
+  { id: 'openai-compatible', label: 'OpenAI 호환 API', format: 'openai-chat', needsEndpoint: true },
+];
+L.provider = (id) => L.PROVIDERS.find((p) => p.id === id) || null;
+/** 공통 요청 { system, prompt, maxTokens } → 제공자 형식의 본문(JSON 객체). URL·Key는 다루지 않는다(중계기 몫). */
+L.buildBody = function (format, model, req) {
+  const sys = U.str(req.system), prompt = U.str(req.prompt), max = req.maxTokens || 1024;
+  if (format === 'openai-chat') return { model, max_tokens: max, messages: (sys ? [{ role: 'system', content: sys }] : []).concat([{ role: 'user', content: prompt }]) };
+  if (format === 'anthropic-messages') return Object.assign({ model, max_tokens: max, messages: [{ role: 'user', content: prompt }] }, sys ? { system: sys } : {});
+  if (format === 'gemini-generate') return Object.assign({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: max } }, sys ? { systemInstruction: { parts: [{ text: sys }] } } : {});
+  return { model, system: sys, prompt, max_tokens: max }; // custom: 향후 사용자 정의 매핑
+};
+/** 제공자 응답(JSON) → 공통 결과 { text } */
+L.parseBody = function (format, json) {
+  const j = json || {};
+  let text = '';
+  if (format === 'openai-chat') text = (((j.choices || [])[0] || {}).message || {}).content || '';
+  else if (format === 'anthropic-messages') text = (j.content || []).filter((c) => c && c.type === 'text').map((c) => c.text).join('');
+  else if (format === 'gemini-generate') text = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || '').join('');
+  else text = U.str(j.text || j.output || '');
+  return { text: U.str(text) };
+};
+/** 향후 분석 진입점. 현재는 항상 비활성 오류를 돌려주며 네트워크를 쓰지 않는다. */
+L.analyze = async function () {
+  return { ok: false, errorCode: 'LLM_DISABLED', message: 'LLM 연계는 향후 지원 예정입니다. 이 버전은 LLM을 호출하지 않습니다.' };
+};
+
 root.IPV = IPV;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -2587,6 +2657,11 @@ $('btn-sel-xlsx').addEventListener('click', () => {
   } catch (e) { console.error('[IPV] 선택 권리 엑셀 생성 실패', e && e.name); showMsg('sel-msg', 'bad', '엑셀 파일을 만들지 못했습니다: ' + (e && e.message ? e.message : String(e))); }
 });
 readSettings();
+
+/* ---------------- LLM 설정(향후 지원 예정, 비활성) ---------------- */
+$('llm-provider').replaceChildren(...IPV.llm.PROVIDERS.map((p) => h('option', { value: p.id }, p.label)));
+$('btn-llm').addEventListener('click', () => { $('sec-llm').classList.toggle('hidden'); });
+$('btn-llm-close').addEventListener('click', () => { $('sec-llm').classList.add('hidden'); });
 
 /* ---------------- 상단바: 이용 안내·전체 초기화 ---------------- */
 $('btn-help').addEventListener('click', () => { $('sec-help').classList.toggle('hidden'); });

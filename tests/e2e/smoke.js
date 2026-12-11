@@ -150,6 +150,13 @@ async function fullFlow(page, sampleText) {
       await page.goto('file://' + path.join(ROOT, 'web', 'index.html'));
       assert.equal(await page.textContent('#mode-badge'), '테스트 모드 · 가상 데이터');
       assert.ok(await page.isVisible('#mock-banner'));
+      // LLM 설정: 향후 지원 예정, 모든 입력 비활성
+      assert.ok(await page.isHidden('#sec-llm'));
+      await page.click('#btn-llm');
+      assert.match(await page.textContent('#sec-llm h2'), /향후 지원 예정/);
+      for (const id of ['#llm-provider', '#llm-key', '#llm-model', '#llm-endpoint', '#btn-llm-reset']) assert.ok(await page.isDisabled(id), id + ' 활성');
+      assert.equal(await page.$$eval('#llm-provider option', (o) => o.length), 5);
+      await page.click('#btn-llm-close');
       await page.click('#btn-test');
       await page.waitForSelector('#key-msg.ok');
       await page.click('#btn-sample');
@@ -164,7 +171,7 @@ async function fullFlow(page, sampleText) {
       await page.setViewportSize({ width: 1400, height: 900 });
       if (process.env.IPV_SHOT) await page.screenshot({ path: process.env.IPV_SHOT, fullPage: true });
       assert.deepEqual(issues, [], '콘솔 오류: ' + issues.join(' | '));
-      results.push(`테스트 모드(file://): 전체 검증 흐름 통과 (다운로드 파일 이름: ${fileNameNote})`);
+      results.push(`테스트 모드(file://): LLM 설정 비활성·전체 검증·추천 흐름 통과 (다운로드 파일 이름: ${fileNameNote})`);
       await page.close();
     }
     // 3) 외부 사이트가 중계기 API를 부를 수 없음(브라우저 기준)

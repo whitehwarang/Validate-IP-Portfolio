@@ -46,6 +46,15 @@ _DS_TYPE = ["etc", "part", "simi"]
 _PAGING_NEW = {"pageNo": "page", "numOfRows": "rows", "sortSpec": "sort", "descSort": "bool"}
 
 
+# ---- 업스트림 허용 목록 ----------------------------------------------------
+# 중계기가 접속할 수 있는 외부 서비스. 오퍼레이션은 반드시 여기 등록된 업스트림 하나에 속한다.
+# 향후 LLM 연계(지시서 §11)는 이 표에 항목을 추가하는 방식으로 확장한다. 그때는 외부 전송 동의,
+# Key 보관, 요청·응답 크기 제한, 호스트 고정을 별도로 검증한다. 초기 버전에는 LLM 호스트를 넣지 않는다.
+UPSTREAMS: dict[str, str] = {
+    "kipris": "KIPRIS Plus (Config.upstream_base, 기본 https://plus.kipris.or.kr)",
+}
+
+
 @dataclass(frozen=True)
 class Operation:
     name: str
@@ -53,10 +62,11 @@ class Operation:
     key_param: str  # accessKey 또는 ServiceKey
     params: dict  # 허용 파라미터 → 검증 규칙 이름
     required: tuple = ()
+    upstream: str = "kipris"  # UPSTREAMS의 키
 
 
 def _op(name, path, key_param, params, required=()):
-    return Operation(name, path, key_param, dict(params), tuple(required))
+    return Operation(name, path, key_param, dict(params), tuple(required), "kipris")
 
 
 OPERATIONS: dict[str, Operation] = {o.name: o for o in [
@@ -252,6 +262,8 @@ class KiprisClient:
 
     def build_url(self, op: Operation, params: list[tuple[str, str]], key: str) -> str:
         q = urllib.parse.urlencode(params + [(op.key_param, key)])
+        if op.upstream != "kipris":  # 현재 허용 업스트림은 KIPRIS Plus 하나뿐
+            raise RelayError("OPERATION_NOT_ALLOWED", "허용되지 않은 업스트림입니다.", 403)
         return f"{self.cfg.upstream_base}{op.path}?{q}"
 
     def call(self, op_name: str, pairs: list[tuple[str, str]], key: str | None,
