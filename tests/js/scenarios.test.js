@@ -52,7 +52,8 @@ module.exports = ({ test, assert, loadCore }) => {
   });
   test('시나리오 5: 같은 권리의 출원번호와 등록번호를 함께 입력 → 한 권리로 처리', async () => {
     const rights = [right(1, C1), right(2, C1)];
-    const { cmp } = await run(dataset(rights), [rights[0].registrationNumber, rights[0].applicationNumber, rights[1].registrationNumber]);
+    const { cmp, holders } = await run(dataset(rights), [rights[0].registrationNumber, rights[0].applicationNumber, rights[1].registrationNumber]);
+    assert.equal(holders[0].count, 2); assert.equal(holders.found, 2); // 대표 권리자 집계도 한 번만
     const hits = cmp.rows.filter((r) => r.regNo === rights[0].registrationNumber);
     assert.equal(cmp.summary.okSubmitted, 2, JSON.stringify(cmp.rows.map((r) => [r.input, r.regNo, r.category.code])));
     assert.ok(hits.length >= 1);

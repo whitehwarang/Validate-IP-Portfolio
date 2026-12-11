@@ -1,4 +1,4 @@
-# Windows exe 빌드 스크립트 (Windows PowerShell 5.1 이상, Python 3.11~3.13 64비트)
+﻿# Windows exe 빌드 스크립트 (Windows PowerShell 5.1 이상, Python 3.11~3.13 64비트)
 # 사용: 저장소 루트에서  powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 # 결과: dist\IPPortfolioValidator_v{버전}.exe  (빌드 후 스모크 테스트·릴리스 점검 자동 실행, 외부 통신 없음)
 # 어느 단계든 실패하면 중단한다(지시서 §16.2).

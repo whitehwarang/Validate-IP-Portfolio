@@ -2,7 +2,7 @@
 /*
  * 실제 KIPRIS Plus 전체 흐름 실행기(사용자 승인 후에만 실행).
  *   (시험) IPV_LIVE_UPSTREAM=http://127.0.0.1:8799 KIPRIS_API_KEY=synthetic_x ... 로 가짜 서버에 먼저 돌려 볼 수 있다.
- *   KIPRIS_API_KEY=... IPV_LIVE_NUMBERS="번호,번호,..." [IPV_LIVE_MAX_CALLS=300] [IPV_LIVE_KINDS=patent] [IPV_LIVE_SIM=1] node tests/live/flow.js
+ *   KIPRIS_API_KEY=... IPV_LIVE_NUMBERS="번호,번호,..." [IPV_LIVE_MAX_CALLS=300] [IPV_LIVE_KINDS=patent] [IPV_LIVE_SIM=1 [IPV_LIVE_CLAIMS=1] [IPV_LIVE_CPC=1]] node tests/live/flow.js
  *
  * index.html의 핵심 로직(ipv-core)을 그대로 쓰고, 전송은 실제 중계기(python -m relay)를 거친다.
  * - 단계마다 예상 호출 수를 계산해 상한(IPV_LIVE_MAX_CALLS, 기본 300)을 넘으면 그 단계 전에 멈춘다.
@@ -21,6 +21,7 @@ if (!NUMBERS.length) { console.log('IPV_LIVE_NUMBERS(쉼표로 구분한 출원�
 const CAP = Number(process.env.IPV_LIVE_MAX_CALLS || 300);
 const KINDS = (process.env.IPV_LIVE_KINDS || 'patent').split(',');
 const SIM = process.env.IPV_LIVE_SIM === '1';
+const SIM_OPTS = { claims: process.env.IPV_LIVE_CLAIMS === '1', cpc: process.env.IPV_LIVE_CPC === '1' };
 // 시험용: 가짜 KIPRIS 서버 주소(예: http://127.0.0.1:8799). 지정하면 실제 서버로 요청하지 않는다.
 const UPSTREAM = process.env.IPV_LIVE_UPSTREAM || '';
 
@@ -67,13 +68,19 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
           report.검증 = { 분류: Object.fromEntries(Object.entries(sm.counts).filter(([, v]) => v)), 보조표시: sm.flagCounts, 정상제출: sm.okSubmitted, 전체유효보유: sm.heldTotal,
             양도로제외: cmp.transferredOut.length, 유효하지않음: cmp.notValid.length, 확인실패: cmp.verifyFailed.length, 완료: sm.complete, 제출비율: sm.coverage, 미완료사유: sm.incompleteReasons };
           if (SIM && cmp.unsubmitted.length) {
-            const plan = IPV.sim.plan(cmp, {});
+            const plan = IPV.sim.plan(cmp, SIM_OPTS);
             const need = IPV.sim.pendingCalls(s, plan);
             if (guard(need, '유사도 자료 수집')) {
               const docs = await IPV.sim.collect(s, plan);
               const rec = await IPV.sim.recommend(docs.submitted, docs.candidates, {});
               const g = {}; rec.items.forEach((x) => { g[x.grade.label] = (g[x.grade.label] || 0) + 1; });
-              report.유사도 = { 대상: rec.items.length, 등급별: g, 자료실패: docs.failures, 최고점: rec.items[0] ? rec.items[0].score : null };
+              const all2 = docs.submitted.concat(docs.candidates);
+              const pat = all2.filter((d) => d.kind === 'patent' || d.kind === 'utility'), tm = all2.filter((d) => d.kind === 'trademark');
+              const has = (arr, f) => `${arr.filter(f).length}/${arr.length}`;
+              report.유사도 = { 대상: rec.items.length, 등급별: g, 자료실패: docs.failures, 최고점: rec.items[0] ? rec.items[0].score : null, 옵션: SIM_OPTS,
+                // 응답 해석 확인: 항목별로 자료를 얻은 권리 수(제출+미제출)
+                자료확보: { IPC: has(pat, (d) => d.ipc.length), 요약: has(pat, (d) => d.abstract), 청구항: has(pat, (d) => d.claims.length), CPC: has(pat, (d) => d.cpc.length),
+                  상표유사군: has(tm, (d) => d.simCodes.length), 상표상품류: has(tm, (d) => d.tmClass.length) } };
             }
           }
         }

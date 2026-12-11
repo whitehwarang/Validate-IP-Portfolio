@@ -2,7 +2,8 @@
 
 실행: python packaging/smoke_test.py <실행 파일 경로>
 확인: 화면 제공(토큰·CSP 주입), 환경변수 Key 마스킹, 중계 호출, 토큰 거부, 중복 실행 감지,
-      종료 버튼(API)·Ctrl+C(POSIX) 종료, 잠금 파일 정리, 콘솔에 Key 미노출
+      종료 버튼(API)·Ctrl+C(POSIX) 종료, 잠금 파일 정리, 콘솔에 Key 미노출,
+      시스템 기본 인코딩으로 출력 리디렉션 시 기동·종료, 임시 압축 해제 폴더(_MEI) 정리, 종료 후 프로세스 잔류 없음
 """
 from __future__ import annotations
 
@@ -56,6 +57,36 @@ def req(port, method, path, headers=None):
     return r.status, dict(r.getheaders()), r.read()
 
 
+def wait_http(port: int, timeout: float = 30) -> bool:
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            if req(port, "GET", "/")[0] == 200:
+                return True
+        except OSError:
+            time.sleep(0.3)
+    return False
+
+
+def shutdown(port: int) -> int:
+    st, _, body = req(port, "GET", "/")
+    m = re.search(r"const TOKEN = '([^']+)'", body.decode("utf-8"))
+    st, _, _ = req(port, "POST", "/api/shutdown", {"X-IPV-Token": m.group(1) if m else "", "Origin": f"http://127.0.0.1:{port}",
+                                                   "Content-Type": "application/json"})
+    return st
+
+
+def leftover_processes(binary: str) -> list[str]:
+    """종료 후 같은 이름의 프로세스가 남았는지(onefile은 부트로더+본체 2개 프로세스)."""
+    name = os.path.basename(binary)
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {name}"],
+                             capture_output=True, text=True, errors="replace").stdout
+        return [l for l in out.splitlines() if l.lower().startswith(f'"{name.lower()}"')]
+    out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True, errors="replace").stdout
+    return [l for l in out.splitlines() if os.path.abspath(binary) in l or f"/{name} " in l]
+
+
 def main(binary: str) -> int:
     fake = fake_server.start(0)
     upstream = f"http://127.0.0.1:{fake.server_address[1]}"
@@ -94,6 +125,27 @@ def main(binary: str) -> int:
             l3.append(p3.communicate(timeout=20)[0])
             lines += l3
             res["Ctrl+C 종료"] = p3.returncode == 0 and "종료되었습니다" in "".join(l3)
+        # 시스템 기본 인코딩(PYTHONIOENCODING 없음)으로 출력을 파일에 리디렉션해도 기동·종료되는지(영문 Windows 등)
+        env_plain = {k: v for k, v in env.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+        port4 = free_port()
+        log4 = os.path.join(tmp, "plain_out.txt")
+        with open(log4, "wb") as fh:
+            p4 = subprocess.Popen([binary, "--no-browser", "--port", str(port4), "--upstream", upstream],
+                                  env=env_plain, stdout=fh, stderr=subprocess.STDOUT)
+            started = wait_http(port4)
+            st4 = shutdown(port4) if started else 0
+            try:
+                p4.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                p4.kill()
+        out4 = open(log4, "rb").read().decode("utf-8", "replace")
+        lines.append(out4)
+        res["기본 인코딩 출력 리디렉션에서 기동·종료"] = (started and st4 == 200 and p4.returncode == 0
+                                             and "Traceback" not in out4)
+        time.sleep(1.0)
+        res["임시 압축 해제 폴더(_MEI) 정리"] = not [n for n in os.listdir(tmp) if n.startswith("_MEI")]
+        left = leftover_processes(binary)
+        res["종료 후 프로세스 잔류 없음"] = not left
         res["콘솔에 Key 미노출"] = KEY not in "".join(lines) and KEY[10:] not in "".join(lines)
     finally:
         if p.poll() is None:

@@ -76,7 +76,17 @@ def bind(state: RelayState, preferred: int) -> RelayHTTPServer:
         return RelayHTTPServer(state, 0)
 
 
+def _safe_console() -> None:
+    """콘솔·파이프 인코딩이 한글을 못 쓰는 환경(예: 영문 Windows에서 출력 리디렉션)에서도 죽지 않게 한다."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None) -> int:
+    _safe_console()
     cfg = parse_args(argv)
     if not cfg.dev:
         port = existing_instance_port()

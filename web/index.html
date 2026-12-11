@@ -1155,8 +1155,10 @@ E.lookupAll = async function (s, entries, onProgress) {
 E.aggregateHolders = function (lookups) {
   const map = new Map();
   let found = 0;
+  const seen = new Set(); // 같은 권리를 출원번호·등록번호로 함께 입력해도 한 번만 센다
   lookups.forEach((l) => {
     if (!l || l.__error || !l.ok || !l.reg || !l.reg.found) return;
+    if (l.regNo) { if (seen.has(l.regNo)) return; seen.add(l.regNo); }
     found++;
     const valid = l.state && l.state.state === 'valid';
     const sole = l.reg.lastHolders.length === 1;
