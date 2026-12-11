@@ -1,0 +1,117 @@
+'use strict';
+/*
+ * 브라우저 E2E 스모크 테스트 (Playwright, 외부 통신 없음)
+ *  1) 실제 조회 모드: 가짜 KIPRIS 서버 + 중계기(--upstream) → 화면 로드, CSP 위반·콘솔 오류 없음, Key 표시, 연결 테스트, 번호 확인
+ *  2) 테스트 모드: index.html을 file://로 직접 열기 → 가상 데이터 배너, 가상 목록 처리
+ * 실행: node tests/e2e/smoke.js
+ */
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path');
+const net = require('net');
+const assert = require('assert/strict');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const PY = process.env.PYTHON || 'python3';
+
+const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+function startProc(args, env, readyRe) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(PY, args, { cwd: ROOT, env: Object.assign({}, process.env, env) });
+    let out = '';
+    const onData = (d) => { out += d.toString(); if (readyRe.test(out)) resolve({ p, out: () => out }); };
+    p.stdout.on('data', onData); p.stderr.on('data', onData);
+    p.on('exit', (c) => reject(new Error(`프로세스 종료(${c}): ${out}`)));
+    setTimeout(() => reject(new Error('시작 시간 초과: ' + out)), 15000);
+  });
+}
+
+async function checkPage(page, issues) {
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') issues.push(`${m.type()}: ${m.text()}`); });
+  page.on('pageerror', (e) => issues.push('pageerror: ' + e.message));
+}
+
+(async () => {
+  const results = [];
+  const fakePort = await freePort();
+  const relayPort = await freePort();
+  const fake = await startProc(['tests/fake_kipris/fake_server.py', String(fakePort)], {}, /가짜 KIPRIS/);
+  const relay = await startProc(['-m', 'relay', '--dev', '--no-browser', '--port', String(relayPort), '--upstream', `http://127.0.0.1:${fakePort}`],
+    { KIPRIS_API_KEY: 'synthetic_E2EKEY_1234567890', PYTHONUNBUFFERED: '1' }, /종료 방법/);
+  const browser = await chromium.launch();
+  try {
+    // 1) 실제 조회 모드(가짜 업스트림)
+    {
+      const page = await browser.newPage();
+      const issues = [];
+      await checkPage(page, issues);
+      await page.goto(`http://127.0.0.1:${relayPort}/`);
+      await page.waitForFunction(() => document.getElementById('key-badge').textContent.includes('환경변수'));
+      assert.equal(await page.textContent('#mode-badge'), '실제 조회 모드');
+      assert.ok((await page.textContent('#key-badge')).includes('synt********'));
+      assert.ok(await page.isHidden('#mock-banner'));
+      await page.click('#btn-test');
+      await page.waitForSelector('#key-msg.ok', { timeout: 10000 });
+      await page.fill('#num-input', '10-9990001\n1099900010000\n잘못된번호\n1020190010000');
+      await page.click('#btn-parse');
+      await page.waitForSelector('#input-table table');
+      const stats = await page.textContent('#input-stats');
+      assert.ok(/1\s*고유 번호/.test(stats) && /1\s*중복/.test(stats), stats);
+      // 화면 Key 입력 → 마스킹만 표시
+      await page.fill('#key-input', 'synthetic_UIKEY_abcdefgh');
+      await page.click('#btn-key-save');
+      await page.waitForFunction(() => document.getElementById('key-badge').textContent.includes('입력됨'));
+      assert.equal(await page.inputValue('#key-input'), '');
+      const html = await page.content();
+      assert.ok(!html.includes('UIKEY_abcdefgh') && !html.includes('E2EKEY_1234567890'), 'Key가 화면에 남음');
+      assert.deepEqual(issues, [], 'CSP 위반·콘솔 오류: ' + issues.join(' | '));
+      results.push('실제 조회 모드(가짜 업스트림): 통과');
+      await page.close();
+    }
+    // 2) 테스트 모드(file://)
+    {
+      const page = await browser.newPage();
+      const issues = [];
+      await checkPage(page, issues);
+      await page.goto('file://' + path.join(ROOT, 'web', 'index.html'));
+      assert.equal(await page.textContent('#mode-badge'), '테스트 모드 · 가상 데이터');
+      assert.ok(await page.isVisible('#mock-banner'));
+      await page.click('#btn-test');
+      await page.waitForSelector('#key-msg.ok');
+      await page.click('#btn-sample');
+      await page.click('#btn-parse');
+      await page.waitForSelector('#input-table table');
+      const rows = await page.$$eval('#input-table tbody tr', (trs) => trs.length);
+      assert.ok(rows >= 10, 'rows=' + rows);
+      assert.deepEqual(issues, [], '콘솔 오류: ' + issues.join(' | '));
+      results.push('테스트 모드(file://): 통과');
+      await page.close();
+    }
+    // 3) 외부 사이트가 중계기 API를 부를 수 없음(브라우저 기준)
+    {
+      const page = await browser.newPage();
+      await page.goto('about:blank');
+      const r = await page.evaluate(async (u) => { try { const x = await fetch(u + '/api/health'); return 'status ' + x.status; } catch (e) { return 'blocked'; } }, `http://127.0.0.1:${relayPort}`);
+      assert.ok(r === 'blocked' || r === 'status 403', r);
+      results.push('타 출처 fetch 차단: 통과 (' + r + ')');
+      await page.close();
+    }
+    // 4) 화면 종료 버튼 → 중계기 종료
+    {
+      const page = await browser.newPage();
+      page.on('dialog', (d) => d.accept());
+      await page.goto(`http://127.0.0.1:${relayPort}/`);
+      const exited = new Promise((res) => relay.p.on('exit', res));
+      await page.click('#btn-shutdown');
+      await Promise.race([exited, new Promise((_, rej) => setTimeout(() => rej(new Error('중계기가 종료되지 않음')), 8000))]);
+      assert.ok(!relay.out().includes('E2EKEY_1234567890'), '콘솔에 Key 노출');
+      results.push('종료 버튼으로 중계기 종료·콘솔 Key 미노출: 통과');
+    }
+  } finally {
+    await browser.close();
+    try { relay.p.kill(); } catch (_) { /* 이미 종료 */ }
+    fake.p.kill();
+  }
+  console.log(results.map((r) => '  ok   ' + r).join('\n'));
+  console.log(`\nE2E 스모크: 통과 ${results.length}`);
+})().catch((e) => { console.error('E2E 실패:', e.message); process.exit(1); });

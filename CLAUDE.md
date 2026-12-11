@@ -31,13 +31,23 @@ Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) 
 - 사용자는 호출 수 무제한 계정 사용(2026-12-11). 단위시간 제한은 있음: 유료 초당 100회(무료 50회). 초과 시 계정 차단 → 중계기에서 호출 간격 제어.
 - 특허고객번호 검색은 **출원인 기준**, 등록권자명 검색은 **권리자 이력 기준**(실측, 이전 권리자명으로도 검색됨). 현재 권리자 기준 검색 없음 → 현재 보유는 권리별 등록사항 조회로만 확정. API_SPEC.md §4.
 - 실제 API 테스트는 호출 상한을 두고, 실행 전 예상 호출 건수를 사용자에게 알린다.
+- **사용자 결정(2026-12-11)**: 후보 수집은 특허고객번호 검색만(등록권자명 보조 검색 미사용), 후보 **전체**를 `registrationInfo`로 현재 권리자 확인, 호출 속도는 중계기 전역 **초당 50회 상한**(`relay/config.py` MAX_RATE_PER_SEC, 초과 설정 거부).
 
-## 명령 (Phase 진행에 따라 갱신)
-- Phase 0 PoC 중계기: `python poc/minimal_relay.py 8765` (Key 없으면 DUMMY 키로 인증 오류 응답만 확인)
-- 개발 모드: `python -m relay --dev` (Phase 1에서 구현)
-- JS 단위 테스트: `node tests/js/run.js` (Phase 1에서 구현)
-- Python 단위 테스트: `python -m pytest tests/relay` (Phase 1에서 구현)
-- 실제 API 테스트: `KIPRIS_API_KEY=... python -m pytest -m live tests/live` (사용자 승인 후)
+## 명령
+- 중계기 실행(개발): `python -m relay --dev` (web/index.html을 매 요청 다시 읽음, 브라우저 자동 열림. `--no-browser`, `--port`, `--rate`(≤50), `--verbose`)
+- 가짜 KIPRIS 서버: `python tests/fake_kipris/fake_server.py 8799` → 중계기 `--upstream http://127.0.0.1:8799` + `KIPRIS_API_KEY=synthetic_아무값`
+- 가상 데이터 수정 후: `python tools/sync_synthetic.py` (원본 `tests/fake_kipris/synthetic_data.json` → index.html 내장본)
+- JS 단위 테스트: `node tests/js/run.js [필터]` (index.html의 ipv-core 블록을 vm으로 실행, 외부 패키지 없음)
+- Python 단위 테스트: `python -m pytest tests/relay` (가짜 KIPRIS로 중계기 보안·중계 동작)
+- E2E 스모크: `NODE_PATH=$(npm root -g) node tests/e2e/smoke.js` (Playwright, 외부 통신 없음)
+- 실제 API 테스트: `KIPRIS_API_KEY=... python -m pytest -m live tests/live` (사용자 승인 후, 아직 없음)
+- Phase 0 PoC(참고용): `python poc/minimal_relay.py 8765`
+
+## 코드 구조 메모
+- index.html 스크립트 블록: `ipv-synthetic`(JSON 가상 데이터) → `ipv-core`(IPV 네임스페이스: util, xml, num, input, csv, kipris, mock, transport …) → `ipv-ui`(DOM).
+- CSP는 nonce 기반(`'unsafe-inline'` 없음): HTML에 `style=` 속성·인라인 이벤트 핸들러를 쓰지 않는다. 외부 문자열은 textContent로만.
+- 중계기가 `__IPV_TOKEN__`·`__IPV_NONCE__`·`__IPV_RELAY_VERSION__`을 치환한다. 토큰 미치환(file://) = 테스트 모드(MockTransport).
+- `IPV.mock`(JS)과 `tests/fake_kipris/fake_server.py`(Python)는 같은 요청에 바이트 단위로 같은 XML을 낸다(tests/js/kipris.test.js가 검사). 한쪽을 고치면 다른 쪽도 고친다.
 
 ## 개발 환경 메모
 - 이 클라우드 세션은 Linux. 네트워크는 `plus.kipris.or.kr`, `www.kipris.or.kr`, `www.data.go.kr`만 허용(개인 환경 "Validate-IP-Portfolio").
