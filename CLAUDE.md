@@ -2,6 +2,8 @@
 
 이 파일은 이후 세션에서도 같은 원칙을 지키기 위한 핵심 제약 요약이다. 원 지시서의 상세 내용이 우선한다.
 
+**사용자 선호: 답변은 한국어 중심으로 한다**(코드 식별자·명령어는 원문 유지).
+
 ## 아키텍처 (변경 시 사용자 확인 필수)
 - `web/index.html` = 서비스의 중심. 화면, 번호 정규화, 대표 권리자 산출, 비교·검증, 유사도, XML 파싱, 엑셀 생성 모두 여기.
   - HTML·CSS·JS 단일 파일. 외부 CDN·웹폰트·외부 스크립트 금지(인라인 포함만 허용, 버전 고정).
@@ -41,6 +43,9 @@ Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) 
 - Python 단위 테스트: `python -m pytest tests/relay` (가짜 KIPRIS로 중계기 보안·중계 동작)
 - E2E 스모크: `NODE_PATH=$(npm root -g) node tests/e2e/smoke.js` (Playwright, 외부 통신 없음)
 - 실제 API 테스트: `KIPRIS_API_KEY=... python -m pytest -m live tests/live` (사용자 승인 후, 아직 없음)
+- 시험 패키징(Linux, 확인용): `python -m PyInstaller packaging/ipv.spec --noconfirm --clean` → `python packaging/smoke_test.py dist/IPPortfolioValidator`
+- Windows exe 빌드: `powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1` (Windows에서만, 최종 빌드는 §20 릴리스 게이트 보고·사용자 승인 후)
+- 아이콘 다시 만들기: `python tools/make_icon.py`
 - Phase 0 PoC(참고용): `python poc/minimal_relay.py 8765`
 
 ## 코드 구조 메모
@@ -48,6 +53,10 @@ Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) 
 - CSP는 nonce 기반(`'unsafe-inline'` 없음): HTML에 `style=` 속성·인라인 이벤트 핸들러를 쓰지 않는다. 외부 문자열은 textContent로만.
 - 중계기가 `__IPV_TOKEN__`·`__IPV_NONCE__`·`__IPV_RELAY_VERSION__`을 치환한다. 토큰 미치환(file://) = 테스트 모드(MockTransport).
 - `IPV.mock`(JS)과 `tests/fake_kipris/fake_server.py`(Python)는 같은 요청에 바이트 단위로 같은 XML을 낸다(tests/js/kipris.test.js가 검사). 한쪽을 고치면 다른 쪽도 고친다.
+
+## 외부 패키지(승인됨)
+- PyInstaller 6.22.3 (2026-12-11 승인, 빌드 전용, GPL-2.0-or-later + 부트로더 예외) + 의존성 altgraph 0.17.5(MIT), pyinstaller-hooks-contrib 2026.11. `packaging/requirements-build.txt`에 고정.
+- pytest 9.1.1은 개발·빌드 검증용(실행 파일에 미포함).
 
 ## 개발 환경 메모
 - 이 클라우드 세션은 Linux. 네트워크는 `plus.kipris.or.kr`, `www.kipris.or.kr`, `www.data.go.kr`만 허용(개인 환경 "Validate-IP-Portfolio").

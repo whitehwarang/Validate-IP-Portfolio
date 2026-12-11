@@ -1,0 +1,3 @@
+# 빌드 전용 도구(실행 파일에는 PyInstaller 부트로더만 포함). 버전 고정.
+# PyInstaller: GPL-2.0-or-later + 부트로더 예외(생성된 exe는 자유롭게 배포 가능)
+pyinstaller==6.22.3
