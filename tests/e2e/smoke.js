@@ -31,8 +31,32 @@ async function checkPage(page, issues) {
   page.on('pageerror', (e) => issues.push('pageerror: ' + e.message));
 }
 
+/** 가상 제출 목록으로 2~5단계 전체 흐름을 실행하고 결과 수치를 확인한다. */
+async function fullFlow(page, sampleText) {
+  await page.fill('#num-input', sampleText);
+  await page.click('#btn-parse');
+  await page.waitForSelector('#btn-lookup:not([disabled])');
+  await page.click('#btn-lookup');
+  await page.waitForSelector('#holder-box:not(.hidden)', { timeout: 20000 });
+  const firstHolder = await page.textContent('#holder-table tbody tr:first-child td:nth-child(2)');
+  assert.equal(firstHolder.trim(), '120999900001');
+  await page.click('#btn-confirm-holder');
+  await page.click('#btn-count');
+  await page.waitForSelector('#count-box:not(.hidden)', { timeout: 20000 });
+  assert.match(await page.textContent('#estimate-msg'), /후보 14건/);
+  await page.click('#btn-verify');
+  await page.waitForSelector('#result-box:not(.hidden)', { timeout: 30000 });
+  const stats = await page.textContent('#result-stats');
+  assert.match(stats, /5\s*미제출 보유/, stats);
+  const unsub = await page.$$eval('#unsub-table tbody tr', (t) => t.length);
+  assert.equal(unsub, 5);
+  const cats = await page.$$eval('#result-table tbody tr td:first-child', (tds) => tds.map((t) => t.textContent));
+  for (const c of ['정상', '타인 소유', '권리 상태 이상', '확인 필요', '번호 오류', '조회 결과 없음']) assert.ok(cats.includes(c), c + ' 없음: ' + cats.join(','));
+}
+
 (async () => {
   const results = [];
+  const sample = JSON.parse(require('fs').readFileSync(path.join(ROOT, 'tests', 'fake_kipris', 'synthetic_data.json'), 'utf8')).scenarios.default_submission.join('\n');
   const fakePort = await freePort();
   const relayPort = await freePort();
   const fake = await startProc(['tests/fake_kipris/fake_server.py', String(fakePort)], {}, /가짜 KIPRIS/);
@@ -64,8 +88,9 @@ async function checkPage(page, issues) {
       assert.equal(await page.inputValue('#key-input'), '');
       const html = await page.content();
       assert.ok(!html.includes('UIKEY_abcdefgh') && !html.includes('E2EKEY_1234567890'), 'Key가 화면에 남음');
+      await fullFlow(page, sample);
       assert.deepEqual(issues, [], 'CSP 위반·콘솔 오류: ' + issues.join(' | '));
-      results.push('실제 조회 모드(가짜 업스트림): 통과');
+      results.push('실제 조회 모드(가짜 업스트림): 연결·Key·번호 확인·전체 검증 흐름 통과');
       await page.close();
     }
     // 2) 테스트 모드(file://)
@@ -83,8 +108,12 @@ async function checkPage(page, issues) {
       await page.waitForSelector('#input-table table');
       const rows = await page.$$eval('#input-table tbody tr', (trs) => trs.length);
       assert.ok(rows >= 10, 'rows=' + rows);
+      await fullFlow(page, sample);
+      assert.match(await page.textContent('#result-notes'), /테스트 데이터/);
+      await page.setViewportSize({ width: 1400, height: 900 });
+      if (process.env.IPV_SHOT) await page.screenshot({ path: process.env.IPV_SHOT, fullPage: true });
       assert.deepEqual(issues, [], '콘솔 오류: ' + issues.join(' | '));
-      results.push('테스트 모드(file://): 통과');
+      results.push('테스트 모드(file://): 전체 검증 흐름 통과');
       await page.close();
     }
     // 3) 외부 사이트가 중계기 API를 부를 수 없음(브라우저 기준)

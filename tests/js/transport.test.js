@@ -63,6 +63,7 @@ module.exports = ({ test, assert, loadCore }) => {
     const out = await IPV.util.pool([1, 2, 3, 4, 5, 6], 2, async (x) => { active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 5)); active--; return x * 2; });
     assert.deepEqual(out, [2, 4, 6, 8, 10, 12]); assert.equal(peak, 2);
     const ac = new AbortController();
-    await assert.rejects(IPV.util.pool([1, 2, 3, 4], 1, async (x) => { if (x === 2) ac.abort(); return x; }, { signal: ac.signal }), { name: 'AbortError' });
+    const part = await IPV.util.pool([1, 2, 3, 4], 1, async (x) => { if (x === 2) ac.abort(); return x; }, { signal: ac.signal });
+    assert.equal(part.aborted, true); assert.equal(part[0], 1); assert.equal(part[1], 2); assert.equal(part[2], undefined);
   });
 };
