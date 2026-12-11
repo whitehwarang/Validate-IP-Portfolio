@@ -51,7 +51,9 @@ Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) 
 - Phase 0 PoC(참고용): `python poc/minimal_relay.py 8765`
 
 ## 진행 상태 (2026-12-11)
-- Phase 0~6 완료(문서: README, API_SPEC, TEST_REPORT, SECURITY, ROADMAP, THIRD_PARTY_LICENSES). 남은 것: 실제 API 자동 시험(승인 대기), Phase 7 Windows exe 빌드(§20 보고·승인 후).
+- Phase 0~6 완료(문서: README, API_SPEC, TEST_REPORT, SECURITY, ROADMAP, THIRD_PARTY_LICENSES). 실제 API 시험 완료(pytest 7/7, flow.js 2회, TEST_REPORT §4). 남은 것: Phase 7 최종 Windows exe 릴리스(§20 보고·승인 후).
+- Windows 빌드·검증은 GitHub Actions `build-windows`(이 브랜치 push 시 자동, `packaging/ci_windows.py`가 결과를 실행 주석으로 남김 → `gh api repos/{owner}/{repo}/check-runs/{job_id}/annotations`로 읽음. 로그·아티팩트 다운로드 호스트는 이 환경에서 막힘).
+- 저장소가 SHA-256 객체 형식이라 `actions/checkout` 사용 불가 → 워크플로에서 git으로 직접 체크아웃.
 - 중계 허용 목록 = 화면이 쓰는 10개 오퍼레이션(`test_each_operation_reaches_expected_upstream`이 일치 검사). 새 오퍼레이션은 API_SPEC.md §6과 가짜 서버·`IPV.mock`에 함께 추가.
 - 유사도: 텍스트 코사인에 제곱근 보정(미검증 보정, 화면·엑셀에 명시). 임계값·가중치 기본값은 지시서 값.
 
