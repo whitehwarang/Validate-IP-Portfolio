@@ -220,3 +220,16 @@ def test_unknown_upstream_refused():
     with pytest.raises(kipris.RelayError) as e:
         client.build_url(op, [("registrationNumber", "1012345670000")], "synthetic_x")
     assert e.value.code == "OPERATION_NOT_ALLOWED"
+
+
+def test_upstream_body_key_redacted():
+    """방어용: 업스트림이 Key를 응답에 되돌려 보내도 화면으로 전달하지 않는다."""
+    from relay.kipris import redact_key
+    key = "synthetic_ECHO+KEY/abc=="
+    import urllib.parse
+    body = f"<x>{key}</x><y>{urllib.parse.quote(key, safe='')}</y><z>{urllib.parse.quote_plus(key)}</z>".encode()
+    out = redact_key(body, key)
+    assert key.encode() not in out
+    assert urllib.parse.quote(key, safe="").encode() not in out and urllib.parse.quote_plus(key).encode() not in out
+    assert out.count(b"synt********") == 3
+    assert redact_key(b"<ok/>", key) == b"<ok/>"

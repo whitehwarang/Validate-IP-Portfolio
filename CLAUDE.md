@@ -42,11 +42,18 @@ Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) 
 - JS 단위 테스트: `node tests/js/run.js [필터]` (index.html의 ipv-core 블록을 vm으로 실행, 외부 패키지 없음)
 - Python 단위 테스트: `python -m pytest tests/relay` (가짜 KIPRIS로 중계기 보안·중계 동작)
 - E2E 스모크: `NODE_PATH=$(npm root -g) node tests/e2e/smoke.js` (Playwright, 외부 통신 없음)
-- 실제 API 테스트: `KIPRIS_API_KEY=... python -m pytest -m live tests/live` (사용자 승인 후, 아직 없음)
-- 시험 패키징(Linux, 확인용): `python -m PyInstaller packaging/ipv.spec --noconfirm --clean` → `python packaging/smoke_test.py dist/IPPortfolioValidator`
+- 실제 API 테스트(사용자 승인 후에만): `KIPRIS_API_KEY=... IPV_LIVE_NUMBERS=번호,번호 IPV_LIVE_MAX_CALLS=20 python -m pytest -m live tests/live`, 전체 흐름 `... IPV_LIVE_MAX_CALLS=300 [IPV_LIVE_SIM=1] node tests/live/flow.js`. Key 없으면 요청 없이 건너뜀. `IPV_LIVE_UPSTREAM=http://127.0.0.1:8799`로 가짜 서버 시험 가능
+- E2E를 패키징 실행 파일로: `IPV_RELAY_BIN=<실행 파일> [IPV_DUMP=<json>] node tests/e2e/smoke.js` (개발 모드 결과와 엑셀 시트 값 비교)
+- 릴리스 점검: `python tools/release_check.py --history --extra dist` (Key 값은 출력 안 함)
+- 시험 패키징(Linux, 확인용): `python -m PyInstaller packaging/ipv.spec --noconfirm --clean` → `python packaging/smoke_test.py dist/IPPortfolioValidator_v0.1.0` (실행 파일 이름에 버전 포함)
 - Windows exe 빌드: `powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1` (Windows에서만, 최종 빌드는 §20 릴리스 게이트 보고·사용자 승인 후)
 - 아이콘 다시 만들기: `python tools/make_icon.py`
 - Phase 0 PoC(참고용): `python poc/minimal_relay.py 8765`
+
+## 진행 상태 (2026-12-11)
+- Phase 0~6 완료(문서: README, API_SPEC, TEST_REPORT, SECURITY, ROADMAP, THIRD_PARTY_LICENSES). 남은 것: 실제 API 자동 시험(승인 대기), Phase 7 Windows exe 빌드(§20 보고·승인 후).
+- 중계 허용 목록 = 화면이 쓰는 10개 오퍼레이션(`test_each_operation_reaches_expected_upstream`이 일치 검사). 새 오퍼레이션은 API_SPEC.md §6과 가짜 서버·`IPV.mock`에 함께 추가.
+- 유사도: 텍스트 코사인에 제곱근 보정(미검증 보정, 화면·엑셀에 명시). 임계값·가중치 기본값은 지시서 값.
 
 ## 코드 구조 메모
 - index.html 스크립트 블록: `ipv-synthetic`(JSON 가상 데이터) → `ipv-core`(IPV 네임스페이스: util, xml, num, input, csv, kipris, mock, transport …) → `ipv-ui`(DOM).

@@ -1,27 +1,42 @@
 # Windows exe 빌드 스크립트 (Windows PowerShell 5.1 이상, Python 3.11~3.13 64비트)
 # 사용: 저장소 루트에서  powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
-# 결과: dist\IPPortfolioValidator.exe  (빌드 후 스모크 테스트 자동 실행, 외부 통신 없음)
+# 결과: dist\IPPortfolioValidator_v{버전}.exe  (빌드 후 스모크 테스트·릴리스 점검 자동 실행, 외부 통신 없음)
+# 어느 단계든 실패하면 중단한다(지시서 §16.2).
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
+$version = (Select-String -Path relay\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+$exe = "dist\IPPortfolioValidator_v$version.exe"
 
-Write-Host "[1/4] 빌드 전용 가상환경 준비 (.venv-build)"
+Write-Host "[1/6] 빌드 전용 가상환경 준비 (.venv-build)"
 if (-not (Test-Path ".venv-build")) { python -m venv .venv-build }
 $py = ".\.venv-build\Scripts\python.exe"
 & $py -m pip install --upgrade pip | Out-Null
-& $py -m pip install -r packaging\requirements-build.txt
+& $py -m pip install -r packaging\requirements-build.txt -r requirements-dev.txt
+if ($LASTEXITCODE -ne 0) { throw "패키지 설치 실패" }
 
-Write-Host "[2/4] 단위 테스트(중계기)"
-& $py -m pip install pytest==9.1.1 | Out-Null
+Write-Host "[2/6] 단위 테스트 (중계기 pytest, 화면 로직 Node.js)"
 & $py -m pytest -q tests\relay
-if ($LASTEXITCODE -ne 0) { throw "테스트 실패: 빌드를 중단합니다." }
+if ($LASTEXITCODE -ne 0) { throw "중계기 테스트 실패: 빌드를 중단합니다." }
+if (Get-Command node -ErrorAction SilentlyContinue) {
+  node tests\js\run.js
+  if ($LASTEXITCODE -ne 0) { throw "JS 테스트 실패: 빌드를 중단합니다." }
+} else { Write-Warning "Node.js가 없어 JS 단위 테스트를 건너뜀(TEST_REPORT에 미검증으로 기록)" }
 
-Write-Host "[3/4] PyInstaller onefile 빌드"
+Write-Host "[3/6] PyInstaller onefile 빌드"
+if (Test-Path $exe) { Remove-Item $exe }
 & $py -m PyInstaller packaging\ipv.spec --noconfirm --clean
 if ($LASTEXITCODE -ne 0) { throw "빌드 실패" }
 
-Write-Host "[4/4] 실행 파일 스모크 테스트"
-& $py packaging\smoke_test.py dist\IPPortfolioValidator.exe
+Write-Host "[4/6] 실행 파일 스모크 테스트 (기동, /api/health, 화면 제공, 종료 후 잔류 없음)"
+& $py packaging\smoke_test.py $exe
 if ($LASTEXITCODE -ne 0) { throw "스모크 테스트 실패" }
 
-$hash = (Get-FileHash dist\IPPortfolioValidator.exe -Algorithm SHA256).Hash
-Write-Host "완료: dist\IPPortfolioValidator.exe  SHA-256 $hash"
+Write-Host "[5/6] 릴리스 점검 (Key 검색: 저장소·이력·dist, 외부 리소스, 바인딩)"
+& $py tools\release_check.py --history --extra dist
+if ($LASTEXITCODE -ne 0) { throw "릴리스 점검 실패" }
+
+Write-Host "[6/6] 결과"
+$item = Get-Item $exe
+$hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+Write-Host ("완료: {0}  크기 {1:N1} MB" -f $exe, ($item.Length / 1MB))
+Write-Host "SHA-256 $hash"

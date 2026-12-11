@@ -37,6 +37,9 @@ def test_each_operation_reaches_expected_upstream(relay):
         assert st == 200, op
         assert b"<resultCode>00</resultCode>" in raw, op
     assert [c[0] for c in relay.fake.calls] == list(cases)
+    # 허용 목록 = 위 오퍼레이션뿐(쓰지 않는 오퍼레이션은 열어 두지 않는다)
+    from relay.kipris import OPERATIONS
+    assert set(OPERATIONS) == set(cases)
 
 
 def test_kipris_error_code_passed_through(relay_factory):
@@ -163,3 +166,42 @@ def test_shutdown(relay_factory):
     st, _, body = rf.api("POST", "/api/shutdown", body={})
     assert st == 200 and body["ok"]
     assert rf.state.shutdown_requested.wait(2)
+
+
+def test_tls_error_classified():
+    """사내 SSL 검사 장비 등으로 인증서 검증 실패 → TLS_ERROR(안내 문구 포함). 시나리오 38(모사)."""
+    import ssl
+    import urllib.error
+    from relay.kipris import classify_url_error
+    e = classify_url_error(urllib.error.URLError(ssl.SSLCertVerificationError("self-signed certificate in chain")))
+    assert e.code == "TLS_ERROR" and "--cafile" in e.message
+
+
+def test_proxy_auth_error_classified(relay_factory, monkeypatch):
+    """프록시가 인증 요구(407) → PROXY_ERROR. 로컬 가짜 프록시로 모사(시나리오 38)."""
+    for k in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(k, raising=False)
+    import http.server
+    import threading
+
+    class P(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(407)
+            self.send_header("Proxy-Authenticate", 'Basic realm="x"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), P)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    try:
+        rf = relay_factory(proxy=f"http://127.0.0.1:{proxy.server_address[1]}")
+        rf.state.client.cfg.max_retries = 0
+        rf.state.client.cfg.upstream_base = "http://kipris.invalid"  # 프록시를 거치도록 루프백이 아닌 가상 호스트
+        st, _, body = rf.api("GET", "/api/kipris/reg.info?registrationNumber=1099900010000")
+        assert st == 502 and body["errorCode"] == "PROXY_ERROR"
+        assert TEST_KEY not in str(body)
+    finally:
+        proxy.shutdown()
+        proxy.server_close()

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 
 from . import __version__
 from .config import Config
-from .security import scrub
+from .security import mask_key, scrub
 
 # ---- 파라미터 검증 규칙 -------------------------------------------------
 _RE = {
@@ -29,7 +29,6 @@ _RE = {
     "page": re.compile(r"^[1-9]\d{0,4}$"),
     "rows": re.compile(r"^([1-9]\d{0,1}|[1-4]\d{2}|500)$"),  # 1~500
     "sort": re.compile(r"^[A-Z]{2,3}$"),
-    "searchCode": re.compile(r"^2090[1-4]$"),
 }
 
 _TM_STATUS = ["application", "registration", "refused", "expiration", "withdrawal",
@@ -75,11 +74,6 @@ OPERATIONS: dict[str, Operation] = {o.name: o for o in [
         {"registrationNumber": "num13"}, ["registrationNumber"]),
     _op("reg.lastRightHolder", "/openapi/rest/RegistrationService/registrationLastRightHolderInfo",
         "accessKey", {"registrationNumber": "num13"}, ["registrationNumber"]),
-    _op("reg.rightHolderV2", "/openapi/rest/RegistrationService/registrationRightHolderV2Info",
-        "accessKey", {"registrationNumber": "num13"}, ["registrationNumber"]),
-    _op("reg.infoV2", "/openapi/rest/RegistrationService/registrationInformationV2", "accessKey",
-        {"registrationNumber": "num13", "searchCode": "searchCode"},
-        ["registrationNumber", "searchCode"]),
     # 특허·실용
     _op("patent.search", "/kipo-api/kipi/patUtiModInfoSearchSevice/getAdvancedSearch", "ServiceKey",
         {"applicationNumber": "num13", "registerNumber": "num13", "applicant": "cust12",
@@ -103,8 +97,6 @@ OPERATIONS: dict[str, Operation] = {o.name: o for o in [
     _op("design.search", "/kipo-api/kipi/designInfoSearchService/getAdvancedSearch", "ServiceKey",
         {"applicationNumber": "num13", "registrationNumber": "num13", "applicantName": "cust12",
          **{k: "bool" for k in _DS_STATUS + _DS_TYPE}, **_PAGING_NEW}),
-    _op("design.biblio", "/kipo-api/kipi/designInfoSearchService/getBibliographyDetailInfoSearch",
-        "ServiceKey", {"applicationNumber": "num13"}, ["applicationNumber"]),
 ]}
 
 # 연결 테스트용 최소 호출(공식 문서 예시 출원번호)
@@ -287,6 +279,7 @@ class KiprisClient:
                     self.limiter.acquire(cancel)
                     self.stats.add(calls=1)
                     status, ctype, body = self._fetch(url)
+                body = redact_key(body, key)
                 return UpstreamResult(status, ctype, body, attempt,
                                       int((time.monotonic() - started) * 1000))
             except Cancelled:
@@ -339,6 +332,17 @@ class KiprisClient:
             raise RelayError("TLS_ERROR", TLS_MESSAGE, 502, type(e).__name__) from None
         except OSError as e:
             raise classify_os_error(e) from None
+
+
+def redact_key(body: bytes, key: str) -> bytes:
+    """방어용: 업스트림 응답 본문에 Key(원문·URL 인코딩)가 섞여 오면 마스킹한다. 평소에는 본문을 바꾸지 않는다."""
+    if not key:
+        return body
+    for form in {key, urllib.parse.quote(key, safe=""), urllib.parse.quote_plus(key)}:
+        b = form.encode("utf-8")
+        if b and b in body:
+            body = body.replace(b, mask_key(key).encode("utf-8"))
+    return body
 
 
 TLS_MESSAGE = ("보안 연결(SSL) 인증서를 확인할 수 없습니다. 기관·회사 네트워크의 SSL 검사 장비가 "

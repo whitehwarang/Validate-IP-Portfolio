@@ -122,7 +122,7 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
 <main>
   <div id="mock-banner" class="banner mock hidden">
     <b>테스트 모드 — 가상 데이터</b>: 이 화면은 중계기 없이 열려 내장된 가상 데이터(synthetic_)로만 동작합니다. 실제 KIPRIS Plus를 조회하지 않으며 결과는 실제 권리와 무관합니다.
-    실제 조회는 프로그램(IPPortfolioValidator.exe)을 실행해 열린 화면에서 하세요.
+    실제 조회는 프로그램(IPPortfolioValidator_v버전.exe)을 실행해 열린 화면에서 하세요.
   </div>
   <div id="relay-banner" class="banner bad hidden"></div>
   <section class="card hidden" id="sec-help">
@@ -1267,6 +1267,7 @@ E.compare = function (input) {
   const repNames = new Set((input.repNames || []).map(norm));
   const rows = [];
   const submittedRegs = new Set();
+  const regRow = new Map();
   const base = (extra) => Object.assign({
     source: 'submitted', input: '', occurrences: [], display: '', numType: '', kind: '', kindLabel: '', regNo: '', appNo: '', title: '',
     flags: [], holders: [], stateLabel: '', reason: '', pledges: [], pledgeInfo: { code: 'unknown', label: '확인 불가' }, coOwned: null,
@@ -1291,6 +1292,17 @@ E.compare = function (input) {
       row.errorCode = l.error && l.error.errorCode;
       return;
     }
+    // 같은 권리를 출원번호·등록번호로 따로 입력한 경우 한 권리로 합친다(지시서 §17.3-5)
+    if (l.regNo && regRow.has(l.regNo)) {
+      const first = regRow.get(l.regNo);
+      rows.pop();
+      first.occurrences = first.occurrences.concat(entry.occurrences);
+      first.input = [first.input, row.input].filter(Boolean).join(', ');
+      if (!first.flags.includes(E.FLAG.DUPLICATE)) first.flags.push(E.FLAG.DUPLICATE);
+      first.reason = [first.reason, `같은 권리를 다른 번호(${entry.display})로도 입력함.`].filter(Boolean).join(' ');
+      return;
+    }
+    if (l.regNo) regRow.set(l.regNo, row);
     row.regNo = l.regNo; row.appNo = l.appNo; row.title = l.title;
     row.stateLabel = l.state ? l.state.label : '';
     if (l.item) { row.applicationDate = l.item.applicationDate || ''; row.item = l.item; }

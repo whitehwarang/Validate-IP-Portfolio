@@ -1,0 +1,3 @@
+# 개발·테스트 전용(실행 파일에 포함하지 않음). 버전 고정.
+pytest==9.1.1
+# E2E(tests/e2e)는 Node.js용 Playwright 1.63.0 + Chromium을 사용(npm, 선택). 없으면 E2E는 미검증으로 기록.

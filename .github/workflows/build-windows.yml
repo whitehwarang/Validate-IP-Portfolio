@@ -1,0 +1,31 @@
+# Windows exe 빌드(수동 실행 전용). 지시서 §16.2 선택 항목.
+# - 실제 API Key를 쓰지 않고 실제 API 테스트를 실행하지 않는다(외부 통신은 패키지 설치뿐).
+# - 단계: 단위 테스트 → PyInstaller 빌드 → 실행 파일 스모크 테스트 → 릴리스 점검 → SHA-256 → 아티팩트 업로드
+# - 최종 릴리스 빌드는 §20 릴리스 게이트 보고와 사용자 승인 후에 실행한다.
+name: build-windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 릴리스 점검의 git 이력 검색용
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build and verify
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPPortfolioValidator-windows
+          path: dist/IPPortfolioValidator_v*.exe
+          retention-days: 14
