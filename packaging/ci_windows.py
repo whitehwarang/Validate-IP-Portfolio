@@ -69,6 +69,7 @@ def esc_prop(s: str) -> str:
 
 def build() -> str | None:
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env.pop("PSModulePath", None)  # PowerShell 7의 모듈 경로가 5.1에 섞이지 않게(사용자가 직접 실행하는 환경과 같게)
     rc, out = run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", r"packaging\build_exe.ps1"], env, 1500)
     summary = []
     m = re.search(r"(\d+) passed(?:, (\d+) \w+)*", out)

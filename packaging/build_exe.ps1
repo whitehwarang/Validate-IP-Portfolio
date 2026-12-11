@@ -37,6 +37,7 @@ if ($LASTEXITCODE -ne 0) { throw "릴리스 점검 실패" }
 
 Write-Host "[6/6] 결과"
 $item = Get-Item $exe
-$hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+# Get-FileHash는 PowerShell 7에서 5.1을 띄우면 모듈 경로 문제로 못 찾는 경우가 있어 Python으로 계산한다.
+$hash = (& $py -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest().upper())" $exe).Trim()
 Write-Host ("완료: {0}  크기 {1:N1} MB" -f $exe, ($item.Length / 1MB))
 Write-Host "SHA-256 $hash"
