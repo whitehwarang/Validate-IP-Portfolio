@@ -78,9 +78,21 @@ def bind(state: RelayState, preferred: int) -> RelayHTTPServer:
 
 def _safe_console() -> None:
     """콘솔·파이프 인코딩이 한글을 못 쓰는 환경(예: 영문 Windows에서 출력 리디렉션)에서도 죽지 않게 한다."""
+    # 실행 파일은 PYTHONIOENCODING 등 환경변수를 무시하므로 여기서 정한다. 콘솔 창(WriteConsoleW)이나
+    # 한글 코드 페이지는 그대로 두고, 한글을 못 쓰는 인코딩(예: 영문 Windows의 cp1252 리디렉션)일 때만 UTF-8로 바꾼다.
     for stream in (sys.stdout, sys.stderr):
+        if stream is None:
+            continue
         try:
-            stream.reconfigure(errors="replace", line_buffering=True)  # 파이프·파일로 받아도 줄마다 바로 보이게
+            "가".encode(stream.encoding or "ascii")
+            ok = True
+        except (UnicodeEncodeError, LookupError):
+            ok = False
+        try:
+            if ok:
+                stream.reconfigure(errors="replace", line_buffering=True)  # 파이프·파일로 받아도 줄마다 바로 보이게
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
         except (AttributeError, ValueError):
             pass
 

@@ -139,10 +139,10 @@ async function fullFlow(page, sampleText) {
       assert.ok(!html.includes('UIKEY_abcdefgh') && !html.includes('E2EKEY_1234567890'), 'Key가 화면에 남음');
       const dl = await fullFlow(page, sample);
       assert.match(dl.name, /^IP사전검증_synthetic_가상테크_주식회사_\d{8}\.xlsx$/);
-      const xl = require('child_process').execFileSync(PY, ['-c', 'import sys,openpyxl; wb=openpyxl.load_workbook(sys.argv[1]); s8=[c.value for r in wb["08_추가평가검토"].iter_rows() for c in r]; print(len(wb.sheetnames), wb["01_검증요약"]["B4"].value, "10-9990003" in s8)', dl.file], { encoding: 'utf8' });
+      const xl = require('child_process').execFileSync(PY, ['-c', 'import sys,openpyxl; sys.stdout.reconfigure(encoding="utf-8"); wb=openpyxl.load_workbook(sys.argv[1]); s8=[c.value for r in wb["08_추가평가검토"].iter_rows() for c in r]; print(len(wb.sheetnames), wb["01_검증요약"]["B4"].value, "10-9990003" in s8)', dl.file], { encoding: 'utf8' });
       assert.match(xl, /^10 실제 조회.* True\s*$/);
       if (process.env.IPV_DUMP) { // 조회 일시·버전 행을 뺀 전체 시트 값(개발/패키징 결과 비교용)
-        require('child_process').execFileSync(PY, ['-c', 'import sys,json,openpyxl; wb=openpyxl.load_workbook(sys.argv[1]); d={ws.title:[[c for c in r] for r in ws.iter_rows(values_only=True) if not (r and r[0] in ("조회 일시","프로그램 버전","KIPRIS 호출 수(세션 누계)"))] for ws in wb}; json.dump(d, open(sys.argv[2],"w"), ensure_ascii=False, sort_keys=True, default=str)', dl.file, process.env.IPV_DUMP]);
+        require('child_process').execFileSync(PY, ['-c', 'import sys,json,openpyxl; wb=openpyxl.load_workbook(sys.argv[1]); d={ws.title:[[c for c in r] for r in ws.iter_rows(values_only=True) if not (r and r[0] in ("조회 일시","프로그램 버전","KIPRIS 호출 수(세션 누계)"))] for ws in wb}; json.dump(d, open(sys.argv[2],"w",encoding="utf-8"), ensure_ascii=False, sort_keys=True, default=str)', dl.file, process.env.IPV_DUMP]);
       }
       assert.deepEqual(issues, [], 'CSP 위반·콘솔 오류: ' + issues.join(' | '));
       results.push('실제 조회 모드(가짜 업스트림): 연결·Key·번호 확인·전체 검증·연관 권리 추천 흐름 통과');
