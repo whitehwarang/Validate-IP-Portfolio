@@ -51,7 +51,8 @@ Phase 0 완료 / 실제 API 테스트 직전(Key·번호·예상 호출 건수) 
 - Phase 0 PoC(참고용): `python poc/minimal_relay.py 8765`
 
 ## 진행 상태 (2026-12-11)
-- Phase 0~6 완료(문서: README, API_SPEC, TEST_REPORT, SECURITY, ROADMAP, THIRD_PARTY_LICENSES). 실제 API 시험 완료(pytest 7/7, flow.js 2회, TEST_REPORT §4). 남은 것: Phase 7 최종 Windows exe 릴리스(§20 보고·승인 후).
+- Phase 0~6 완료(문서: README, API_SPEC, TEST_REPORT, SECURITY, ROADMAP, THIRD_PARTY_LICENSES). 실제 API 시험 완료(pytest 7/7, flow.js 2회, TEST_REPORT §4). Windows 시험 빌드·검증 통과(GitHub Actions, 2026-12-12). 남은 것: 실제 한글 Windows PC 확인, 최종 exe 릴리스(§20 보고·승인 후).
+- 이 개발 환경은 `PYTHONUNBUFFERED=1`이 설정되어 출력 버퍼링 문제가 가려진다. 하위 프로세스 출력 대기 시험은 `env -u PYTHONUNBUFFERED`로도 돌려 본다.
 - Windows 빌드·검증은 GitHub Actions `build-windows`(이 브랜치 push 시 자동, `packaging/ci_windows.py`가 결과를 실행 주석으로 남김 → `gh api repos/{owner}/{repo}/check-runs/{job_id}/annotations`로 읽음. 로그·아티팩트 다운로드 호스트는 이 환경에서 막힘).
 - 저장소가 SHA-256 객체 형식이라 `actions/checkout` 사용 불가 → 워크플로에서 git으로 직접 체크아웃.
 - 중계 허용 목록 = 화면이 쓰는 10개 오퍼레이션(`test_each_operation_reaches_expected_upstream`이 일치 검사). 새 오퍼레이션은 API_SPEC.md §6과 가짜 서버·`IPV.mock`에 함께 추가.

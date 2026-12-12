@@ -1,13 +1,13 @@
 # TEST_REPORT.md — 시험 결과 (v0.1.0)
 
 - 기록 원칙: 실행한 시험만 "통과/실패"로 적고, 실행하지 못한 것은 "미검증"과 사유를 적는다. 가상 데이터(`synthetic_`) 시험과 실제 API 결과를 구분한다. 실제 권리자 정보는 남기지 않는다.
-- 최종 실행: 2026-12-11 13:10 UTC (커밋 직전 전체 재실행)
+- 최종 실행: 2026-12-12 (Linux 전체 재실행 + GitHub Actions Windows 실행 48902144145, 커밋 b28e9e4)
 
 ## 1. 실행 환경
 
 | 항목 | 값 |
 |---|---|
-| OS | Linux 6.18 (클라우드 개발 컨테이너). **Windows 환경 없음** |
+| OS | Linux 6.18 (클라우드 개발 컨테이너) + **Windows: GitHub Actions `windows-latest`**(Windows Server 2025 이미지, 영문 로캘, Python 3.13.17). 한글 Windows 10/11 실제 PC는 아님 |
 | Python | 3.13.18 (중계기는 표준 라이브러리만 사용) |
 | Node.js | 22.23.5 (JS 단위 테스트, 외부 npm 패키지 없음) |
 | 브라우저 | Playwright 1.63.0 + Chromium(헤드리스), 로캘 C.UTF-8 |
@@ -23,10 +23,11 @@
 | 통합(E2E) | `NODE_PATH=$(npm root -g) node tests/e2e/smoke.js` | **통과 4 / 4** — ① 실제 조회 모드(중계기 + 가짜 KIPRIS): 연결 테스트, 환경변수 Key 마스킹, 화면 Key 입력 후 소스에 미노출, 2~6단계 전체 흐름, 추천·재계산·선택 다운로드, 엑셀 10개 시트(openpyxl), CSP 위반·콘솔 오류 0건 ② 테스트 모드(file://): LLM 설정 비활성, 악성 입력 비실행, 전체 흐름 ③ 다른 출처 fetch 차단 ④ 종료 버튼으로 중계기 종료·콘솔 Key 미노출 |
 | 실제 API(pytest) | `python -m pytest -m live tests/live` | **통과 7 / 7** (실제 KIPRIS Plus, 호출 7회, 상한 20) — 연결, 잘못된 Key → 결과코드 30, 등록사항 구조 5건. Key 없이 실행하면 7건 모두 요청 없이 건너뜀 |
 | 실제 API(전체 흐름) | `node tests/live/flow.js` | **통과(2회)** — §4. 실제 제출 목록 11건으로 2~6단계 전 과정 완료(호출 42회 / 102회). 실행기 자체는 가짜 KIPRIS 서버로도 시험(가상 제출 17건 → 호출 37회) |
-| 패키징(Linux 시험 빌드) | `python -m PyInstaller packaging/ipv.spec …` → `python packaging/smoke_test.py dist/IPPortfolioValidator_v0.1.0` | **통과 9 / 9** (화면 제공·토큰/CSP 주입, 환경변수 Key 마스킹, 중계 호출, 잘못된 토큰 거부, 중복 실행 감지, 종료 버튼, 잠금 파일 정리, Ctrl+C 종료, 콘솔 Key 미노출) |
-| 개발 ↔ 패키징 결과 비교 | `IPV_RELAY_BIN=… IPV_DUMP=… node tests/e2e/smoke.js` | **통과** — 같은 입력으로 만든 엑셀 10개 시트 값(조회 일시·버전·호출 수 행 제외)이 바이트 단위로 같음(Linux) |
-| 릴리스 점검 | `python tools/release_check.py --history --extra <dist>` | **통과**(문서 작성 후) — Key 검색 0건(추적 파일·git 이력·시험 빌드), 외부 리소스 0건, 바인딩·속도 상한·CSP·업스트림 허용 목록·가상 데이터 동기화 |
-| Windows exe | `packaging\build_exe.ps1` | **미검증** — Windows 환경 없음. 사용자 승인 후 Windows에서 빌드·검증(README.md §2.5 절차) |
+| 패키징(Linux 시험 빌드) | `python -m PyInstaller packaging/ipv.spec …` → `python packaging/smoke_test.py dist/IPPortfolioValidator_v0.1.0` | **통과 13 / 13** (기동, 화면 제공·토큰/CSP 주입, 환경변수 Key 마스킹, 중계 호출, 잘못된 토큰 거부, 중복 실행 감지, 종료 버튼, 잠금 파일 정리, Ctrl+C 종료, 기본 인코딩 출력 리디렉션, _MEI 임시 폴더 정리, 종료 후 프로세스 잔류 없음, 콘솔 Key 미노출). `PYTHONUNBUFFERED` 없이 실행 |
+| 개발 ↔ 패키징 결과 비교 | `IPV_RELAY_BIN=… IPV_DUMP=… node tests/e2e/smoke.js` | **통과(Linux, Windows)** — 같은 입력으로 만든 엑셀 10개 시트 값(조회 일시·버전·호출 수 행 제외)이 같음 |
+| 릴리스 점검 | `python tools/release_check.py --history --extra <dist>` | **통과** — 실제 Key 값으로 검색 0건(추적 파일 55개·git 이력 커밋 20개·Linux 시험 빌드), 외부 리소스 0건, 바인딩·속도 상한·CSP·업스트림 허용 목록·가상 데이터 동기화. Windows 실행에서는 Key가 없어 Key 검색만 '미검증'(나머지 통과). Windows exe는 Key 없는 CI에서 빌드되어 Key가 들어갈 경로가 없음 |
+| Windows exe 빌드·검증 | GitHub Actions `build-windows` → `packaging/ci_windows.py`(`build_exe.ps1` 전체 실행 포함) | **통과**(실행 48902144145): pytest 79/79(win32), JS 97/97, PyInstaller 빌드, 실행 파일 스모크 **12/12**(Ctrl+C 제외 전 항목), 브라우저 E2E 개발 모드 4/4·실행 파일 4/4, 엑셀 10개 시트 값 일치. `IPPortfolioValidator_v0.1.0.exe` 9.4MB, SHA-256 `5b530b2c1b04356923370bc25922aadf12399971721c4de52b927db643d53054`(시험 빌드, 최종 릴리스 아님), 기동 1.01~1.02초 |
+| Windows 시험 중 발견·수정 | 같은 실행 | ① 출력 리디렉션 시 버퍼링으로 안내 문구가 늦게 보임 → 줄 단위 출력 ② 영문 Windows 리디렉션에서 한글이 `?`로 깨짐(실행 파일은 PYTHONIOENCODING 무시) → 한글 불가 인코딩일 때만 UTF-8 ③ 시험 도구의 cp1252 디코딩·파일 쓰기 ④ PowerShell 7에서 5.1 실행 시 Get-FileHash 미인식 → Python으로 해시 ⑤ SHA-256 객체 형식 저장소라 actions/checkout 불가 → git 직접 체크아웃 |
 
 ## 3. 시나리오별 결과 (지시서 §17.3)
 
@@ -60,20 +61,20 @@
 | 24 | 대량 보유 권리 분석 | 통과 | scenarios › 시나리오 24: 제출 100 × 미제출 3,000(30만 쌍) **4.3초**, 50건마다 화면 양보(진행 알림 61회). 결과 표 100건 단위 페이지 |
 | 25 | 엑셀 다운로드 | 통과 | scenarios › 시나리오 25(시트 행 수 = 화면 집계), xlsx › 10개 시트 openpyxl 열림·수식 0개, E2E 다운로드 |
 | 26 | 악성 HTML·수식 문자열 | 통과 | scenarios › 시나리오 26, xlsx › 수식 주입 방지, E2E(입력 HTML 비실행·비렌더링) |
-| 27 | Windows exe 실행 | **미검증** | Windows 환경 없음. Linux 시험 빌드로 같은 spec 동작 확인(§2) |
+| 27 | Windows exe 실행 | 통과(CI Windows) / 실제 PC 미검증 | smoke_test 12/12, E2E 실행 파일 4/4(Windows Server 2025). 더블클릭 실행·SmartScreen·한글 Windows는 실제 PC 확인 필요 |
 | 28 | 다른 출처에서 `/api` 호출 | 통과 | test_foreign_origin_rejected, test_preflight_options_refused, test_no_cors_headers_anywhere, E2E ③ |
 | 29 | 세션 토큰 누락·불일치 | 통과 | test_missing_token_rejected, test_wrong_token_rejected, smoke_test(실행 파일) |
 | 30 | Host 헤더 변조 | 통과 | test_host_header_rejected, test_host_rejected_for_html_too |
 | 31 | 허용 목록 외 요청 | 통과 | test_operation_allowlist, test_parameter_validation, test_unknown_upstream_refused, 허용 목록 = 사용 목록 확인 |
-| 32 | API Key 노출 검사 | 통과(Linux) / exe 미검증 | test_key_never_in_responses_or_console, test_health_shows_masked_key_only, test_upstream_body_key_redacted, E2E(화면 소스·콘솔), smoke_test, release_check(저장소·이력·시험 빌드 0건). 엑셀은 Key를 다루지 않음 |
-| 33 | 기본 포트 사용 중 | 통과(Python) / exe 미검증 | test_startup › test_port_in_use_falls_back_to_free_port |
-| 34 | exe 중복 실행 | 통과(Linux 시험 빌드) / Windows 미검증 | smoke_test '중복 실행 감지'(기존 화면을 열고 새로 켜지 않음) |
-| 35 | 종료(콘솔 닫기, Ctrl+C, 종료 버튼) | 부분 통과(Linux) / Windows 미검증 | smoke_test: 종료 버튼·Ctrl+C·잠금 파일 정리. 콘솔 창 닫기는 Windows 전용 |
+| 32 | API Key 노출 검사 | 통과(Linux, Windows exe 콘솔) | test_key_never_in_responses_or_console, test_health_shows_masked_key_only, test_upstream_body_key_redacted, E2E(화면 소스·콘솔), smoke_test, release_check(저장소·이력·시험 빌드 0건). 엑셀은 Key를 다루지 않음 |
+| 33 | 기본 포트 사용 중 | 통과(Linux·Windows Python) | test_startup › test_port_in_use_falls_back_to_free_port(Windows에서는 SO_EXCLUSIVEADDRUSE로 점유 포트 가로채기 방지 포함) |
+| 34 | exe 중복 실행 | 통과(Linux, Windows exe) | smoke_test '중복 실행 감지'(기존 화면을 열고 새로 켜지 않음) |
+| 35 | 종료(콘솔 닫기, Ctrl+C, 종료 버튼) | 부분 통과 | 종료 버튼·잠금 파일 정리·_MEI 정리·프로세스 잔류 없음: Linux·Windows exe 통과. Ctrl+C: Linux 통과. **Windows의 Ctrl+C·콘솔 창 닫기는 미검증**(CI에 대화형 콘솔 없음) |
 | 36 | 인터넷 차단 | 통과(모사) | test_network_error_classified(닫힌 포트 → NETWORK_ERROR). 화면은 중계기가 로컬에서 제공하므로 인터넷과 무관하게 열림(E2E). 실제 PC 네트워크 차단은 미검증 |
 | 37 | KIPRIS 지연·5xx | 통과 | test_retry_on_5xx_then_success, test_retry_gives_up, 타임아웃 분류 |
 | 38 | 사내 프록시·SSL 검사 | 통과(모사) / 실제 환경 미검증 | test_proxy_auth_error_classified(로컬 407 프록시 → PROXY_ERROR), test_tls_error_classified(인증서 검증 실패 → TLS_ERROR, --cafile 안내). 실제 사내망은 재현 불가 |
-| 39 | Python 미설치 Windows PC | **미검증** | 클린 Windows 환경 없음 |
-| 40 | 개발 모드 ↔ exe 모드 동일 입력 | 통과(Linux) / Windows 미검증 | §2 개발 ↔ 패키징 결과 비교(엑셀 시트 값 동일) |
+| 39 | Python 미설치 Windows PC | **미검증** | CI 러너에는 Python이 설치되어 있음(onefile은 내장 Python만 쓰지만 클린 PC 확인 필요) |
+| 40 | 개발 모드 ↔ exe 모드 동일 입력 | 통과(Linux, Windows) | §2 개발 ↔ 패키징 결과 비교(엑셀 시트 값 동일) |
 | 41 | KIPRIS 응답 한글 인코딩 | 통과 | 실제 응답 UTF-8 실측(API_SPEC.md §2), test_passthrough_unchanged(본문 무변경 전달), E2E 한글 표시·한글 파일명 |
 
 ## 4. 실제 API 시험
@@ -96,8 +97,8 @@
 | 호출 속도 제어 | 설정 속도로 간격 유지 | test_rate_limiter_spacing, test_relay_rate_limit_end_to_end |
 | 예상 호출·소요 시간 | 4단계에 표시(초당 50회 기준) | E2E에서 문구 확인 |
 | 대량 결과 표 | 100건 단위 페이지, 정렬·검색·필터 | 화면 |
-| 실행 파일 크기 | 12.2MB (Linux 시험 빌드) | Windows exe 크기는 빌드 후 기록(미검증) |
-| 기동 시간 | 0.33~0.38초 (Linux 시험 빌드, 3회, 실행 → `/__ipv_instance` 응답) | Windows는 압축 해제 시간 때문에 더 길 수 있음(미검증) |
+| 실행 파일 크기 | Windows 9.4MB, Linux 12.2MB (시험 빌드) | |
+| 기동 시간 | Windows 1.01~1.02초, Linux 0.30~0.38초 (시험 빌드, 각 3회, 실행 → 화면 응답) | Windows CI 러너 기준. 백신 검사가 있는 기관 PC는 더 길 수 있음 |
 
 ## 6. 발견한 오류와 해결
 
@@ -120,7 +121,7 @@
 
 | 항목 | 사유 | 검증 방법 |
 |---|---|---|
-| Windows exe 빌드·실행(27, 33~35, 39, 40의 Windows 부분) | 개발 환경이 Linux(교차 빌드 불가) | 사용자 승인 후 Windows에서 `packaging\build_exe.ps1` 또는 GitHub Actions `build-windows`(수동 실행) → README.md §2.5의 8단계 절차 → 결과를 이 문서에 반영 |
+| 실제 Windows PC에서 exe(27의 더블클릭·SmartScreen, 35의 Ctrl+C·창 닫기, 39) | CI 러너는 비대화형·Python 설치됨·영문 로캘 | 한글 Windows 10/11 PC에서 README.md §2.5의 8단계 절차 |
 | KIPRIS 한도 초과 결과코드 | 공식 표 없음, 일부러 한도를 넘기지 않음 | 실제 발생 시 resultMsg 원문 표시로 대응 |
 | 상표·디자인 고객번호 검색의 출원인 기준 여부 | 특허만 비교 실측(상표·디자인은 검색·조회 동작만 확인) | 양수 상표·디자인이 있는 권리자로 비교 |
 | 사내 프록시·SSL 검사 실제 환경 | 재현 환경 없음 | 기관 PC에서 연결 테스트 |
@@ -132,12 +133,13 @@
 | 항목 | 상태 |
 |---|---|
 | JS 단위, Python 단위 테스트 전부 통과 | 충족 (97 / 79) |
-| 통합 테스트 통과 | 충족 (E2E 4/4, 개발↔패키징 비교) |
+| 통합 테스트 통과 | 충족 (E2E 4/4, 개발↔패키징 비교: Linux·Windows) |
 | 보안 시나리오 28~32 | 충족 |
 | 실제 API 테스트 결과 기록 | 충족(§4: pytest 7/7, 전체 흐름 2회) |
-| API Key 검색 0건(저장소·이력·빌드 산출물) | 충족(Linux 시험 빌드). Windows exe는 빌드 스크립트가 자동 점검 |
+| API Key 검색 0건(저장소·이력·빌드 산출물) | 충족(저장소·이력·Linux 시험 빌드). Windows exe는 Key 없는 CI 빌드 |
 | index.html 외부 리소스 0건 | 충족 |
 | 127.0.0.1 바인딩 | 충족 |
 | 문서와 구현 일치 | 이번 정리에서 대조(허용 목록 표는 코드에서 생성) |
 | 미검증 항목과 사유 정리 | 충족(§7) |
-| 사용자 승인 | **대기** |
+| Windows exe 빌드·스모크·E2E | 충족(CI Windows). 실제 PC 확인 항목은 §7 |
+| 사용자 승인 | **대기**(최종 릴리스 빌드 전) |

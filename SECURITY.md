@@ -39,7 +39,7 @@ LLM 연계(향후): 설정 영역은 비활성이며 Key 입력란은 입력 불
 | 브라우저 저장소 사용 | 없음 | 코드에 `localStorage`·`sessionStorage`·`document.cookie` 사용 없음 |
 | 개인정보 수집 | 주민·법인·사업자등록번호를 받지 않음, `CorpBsApplicantService` 미사용 | 코드·허용 목록 |
 | 실제 응답 보관 | 하지 않음 | 실제 API 테스트는 건수·분류만 출력. 보관이 필요하면 승인 후 `tests/fixtures_live/`(gitignore)만 사용 |
-| Windows exe에서 위 항목 | 미검증 | Windows 빌드 전. 빌드 스크립트가 스모크 테스트와 `release_check.py --history --extra dist`를 자동 실행 |
+| Windows exe에서 토큰 거부·Key 마스킹·콘솔 Key 미노출·127.0.0.1 바인딩·다른 출처 차단 | 통과(GitHub Actions Windows) | `smoke_test.py` 12/12, E2E 실행 파일 4/4. Windows에서는 `SO_EXCLUSIVEADDRUSE`로 같은 포트 가로채기 방지. 실제 기관 PC(백신·프록시)는 미검증 |
 
 ## 4. 알려진 한계
 
