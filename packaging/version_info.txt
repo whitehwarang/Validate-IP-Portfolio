@@ -1,0 +1,17 @@
+# Windows 실행 파일 버전 정보(PyInstaller VSVersionInfo). 버전은 relay/__init__.py와 맞춘다.
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(0, 1, 0, 0), prodvers=(0, 1, 0, 0), mask=0x3f, flags=0x0, OS=0x40004,
+                    fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('041204B0', [
+      StringStruct('CompanyName', ''),
+      StringStruct('FileDescription', '지식재산권 가치평가 사전검증 시스템 (IP Portfolio Validator)'),
+      StringStruct('FileVersion', '0.1.0'),
+      StringStruct('InternalName', 'IPPortfolioValidator'),
+      StringStruct('LegalCopyright', 'Apache License 2.0'),
+      StringStruct('OriginalFilename', 'IPPortfolioValidator.exe'),
+      StringStruct('ProductName', 'IP Portfolio Validator'),
+      StringStruct('ProductVersion', '0.1.0')])]),
+    VarFileInfo([VarStruct('Translation', [0x0412, 1200])])
+  ]
+)

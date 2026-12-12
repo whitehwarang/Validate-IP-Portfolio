@@ -1,0 +1,211 @@
+{
+  "meta": {
+    "name": "synthetic_ipv_dataset",
+    "version": 1,
+    "notice": "테스트 데이터: 모든 권리·인물·기업은 가상(synthetic_)이며 실제와 무관하다. 번호는 실제 번호 체계에서 쓰이지 않는 구간(등록 999xxxx, 출원 일련번호 99xxxxx)을 사용한다.",
+    "mainCustomer": "120999900001"
+  },
+  "customers": {
+    "120999900001": {"name": "synthetic_가상테크 주식회사", "address": "synthetic_서울특별시 가상구 테스트로 1", "country": "KR"},
+    "120999900011": {"name": "synthetic_가상테크 주식회사", "address": "synthetic_부산광역시 예시구 샘플로 9", "country": "KR"},
+    "120999900002": {"name": "synthetic_타사전자 주식회사", "address": "synthetic_경기도 가상시 모의로 2", "country": "KR"},
+    "220999900003": {"name": "synthetic_홍길동", "address": "synthetic_대전광역시 가상구 시험로 3", "country": "KR"},
+    "120999900004": {"name": "synthetic_가상은행 주식회사", "address": "synthetic_서울특별시 가상구 금융로 4", "country": "KR"}
+  },
+  "rights": [
+    {
+      "id": "synthetic_P01", "kind": "patent",
+      "applicationNumber": "1020189900001", "applicationDate": "20180305",
+      "registrationNumber": "1099900010000", "registrationDate": "20200110", "expirationDate": "20380305",
+      "title": "synthetic_딥러닝 기반 영상 객체 인식 장치 및 방법",
+      "abstract": "합성곱 신경망을 이용하여 카메라 영상에서 객체를 검출하고 분류하는 영상 인식 장치를 제공한다. 특징 지도를 다중 해상도로 추출하여 작은 객체의 인식 정확도를 높인다.",
+      "ipc": ["G06N 3/08", "G06V 10/82", "G06T 7/00"], "cpc": ["G06N 3/084", "G06V 10/82"],
+      "claims": ["카메라 영상을 입력받는 입력부와, 합성곱 신경망으로 다중 해상도 특징 지도를 추출하는 특징 추출부와, 상기 특징 지도로부터 객체를 검출하고 분류하는 인식부를 포함하는 영상 객체 인식 장치.", "제1항에 있어서, 상기 인식부는 작은 객체에 가중치를 부여하는 영상 객체 인식 장치."],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_P02", "kind": "patent",
+      "applicationNumber": "1020199900002", "applicationDate": "20190412",
+      "registrationNumber": "1099900020000", "registrationDate": "20210215", "expirationDate": "20390412",
+      "title": "synthetic_신경망을 이용한 영상 분할 학습 방법",
+      "abstract": "학습 데이터가 부족한 환경에서 신경망을 이용하여 영상의 객체 영역을 분할하는 학습 방법을 제공한다. 준지도 학습으로 라벨이 없는 영상을 활용한다.",
+      "ipc": ["G06N 3/08", "G06T 7/11"], "cpc": ["G06N 3/0895", "G06T 7/11"],
+      "claims": ["라벨이 있는 영상과 라벨이 없는 영상을 입력받는 단계와, 신경망으로 객체 영역을 분할하는 단계와, 준지도 손실로 상기 신경망을 학습시키는 단계를 포함하는 영상 분할 학습 방법."],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_P03", "kind": "patent",
+      "applicationNumber": "1020209900003", "applicationDate": "20200720",
+      "registrationNumber": "1099900030000", "registrationDate": "20220318", "expirationDate": "20400720",
+      "title": "synthetic_다중 해상도 특징을 이용한 영상 객체 검출 장치",
+      "abstract": "합성곱 신경망에서 다중 해상도 특징 지도를 결합하여 카메라 영상의 객체를 검출하고 분류한다. 작은 객체의 검출 정확도를 높이는 영상 인식 기술이다.",
+      "ipc": ["G06V 10/82", "G06N 3/08"], "cpc": ["G06V 10/82", "G06N 3/084"],
+      "claims": ["카메라 영상에서 합성곱 신경망으로 다중 해상도 특징 지도를 추출하고 결합하는 특징부와, 결합된 특징 지도에서 객체를 검출하고 분류하는 검출부를 포함하는 영상 객체 검출 장치."],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_P04", "kind": "patent",
+      "applicationNumber": "1020179900004", "applicationDate": "20171102",
+      "registrationNumber": "1099900040000", "registrationDate": "20190905", "expirationDate": "20371102",
+      "title": "synthetic_이차전지용 양극 활물질 및 그 제조방법",
+      "abstract": "니켈 함량이 높은 양극 활물질의 표면을 코팅하여 이차전지의 수명과 열 안정성을 개선한다.",
+      "ipc": ["H01M 4/525", "H01M 4/36"], "cpc": ["H01M 4/525"],
+      "claims": ["니켈 함량이 80몰% 이상인 리튬 전이금속 산화물 코어와, 상기 코어 표면의 코팅층을 포함하는 이차전지용 양극 활물질."],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_P05", "kind": "patent",
+      "applicationNumber": "1020169900005", "applicationDate": "20160610",
+      "registrationNumber": "1099900050000", "registrationDate": "20180120", "expirationDate": "20360610",
+      "title": "synthetic_스마트 농장용 자동 급수 제어 시스템",
+      "abstract": "토양 수분 센서 값에 따라 급수 밸브를 제어하는 스마트 농장 급수 시스템이다.",
+      "ipc": ["A01G 25/16", "G05B 19/042"], "cpc": ["A01G 25/167"],
+      "claims": ["토양 수분 센서와, 급수 밸브와, 센서 값에 따라 밸브를 제어하는 제어부를 포함하는 자동 급수 제어 시스템."],
+      "applicants": ["120999900001"],
+      "transfers": [{"date": "20230315", "to": ["120999900002"], "cause": "양도"}]
+    },
+    {
+      "id": "synthetic_P06", "kind": "patent",
+      "applicationNumber": "1020179900006", "applicationDate": "20170822",
+      "registrationNumber": "1099900060000", "registrationDate": "20190611", "expirationDate": "20370822",
+      "title": "synthetic_영상 데이터 증강을 이용한 객체 인식 모델 학습 장치",
+      "abstract": "영상 데이터를 회전·잘라내기·색상 변환으로 증강하여 객체 인식 신경망 모델의 학습 성능을 높인다.",
+      "ipc": ["G06N 3/08", "G06V 10/774"], "cpc": ["G06V 10/774"],
+      "claims": ["영상 데이터를 증강하는 증강부와, 증강된 영상으로 객체 인식 신경망을 학습시키는 학습부를 포함하는 학습 장치."],
+      "applicants": ["120999900002"],
+      "transfers": [{"date": "20220110", "to": ["120999900001"], "cause": "양도"}]
+    },
+    {
+      "id": "synthetic_P07", "kind": "patent",
+      "applicationNumber": "1020129900007", "applicationDate": "20120215",
+      "registrationNumber": "1099900070000", "registrationDate": "20140303", "expirationDate": "20320215",
+      "title": "synthetic_영상 감시 카메라의 움직임 검출 방법",
+      "abstract": "연속된 영상 프레임의 차이를 이용하여 감시 카메라 영상에서 움직이는 객체를 검출한다.",
+      "ipc": ["G06T 7/20", "H04N 7/18"], "cpc": ["G06T 7/254"],
+      "claims": ["연속된 영상 프레임의 차분 영상을 구하는 단계와, 차분 영상에서 움직이는 객체를 검출하는 단계를 포함하는 움직임 검출 방법."],
+      "applicants": ["120999900001"],
+      "termination": {"cause": "등록료불납", "date": "20210303"}
+    },
+    {
+      "id": "synthetic_P08", "kind": "patent",
+      "applicationNumber": "1020199900008", "applicationDate": "20191004",
+      "registrationNumber": "1099900080000", "registrationDate": "20210830", "expirationDate": "20391004",
+      "title": "synthetic_객체 추적을 위한 영상 처리 장치",
+      "abstract": "카메라 영상에서 검출된 객체를 프레임 사이에 추적하는 영상 처리 장치로서 신경망 특징을 이용해 객체를 다시 식별한다.",
+      "ipc": ["G06T 7/246", "G06V 10/82"], "cpc": ["G06T 7/246"],
+      "claims": ["카메라 영상에서 객체를 검출하는 검출부와, 신경망 특징으로 프레임 사이의 객체를 추적하는 추적부를 포함하는 영상 처리 장치."],
+      "applicants": ["120999900001", "220999900003"]
+    },
+    {
+      "id": "synthetic_P09", "kind": "patent",
+      "applicationNumber": "1020189900009", "applicationDate": "20180918",
+      "registrationNumber": "1099900090000", "registrationDate": "20200722", "expirationDate": "20380918",
+      "title": "synthetic_이차전지 전해액 첨가제 및 이를 포함하는 이차전지",
+      "abstract": "고온에서 전해액 분해를 억제하는 첨가제를 포함하여 이차전지의 수명을 늘린다.",
+      "ipc": ["H01M 10/0567", "H01M 10/052"], "cpc": ["H01M 10/0567"],
+      "claims": ["리튬염, 유기용매 및 고온 분해 억제 첨가제를 포함하는 이차전지용 전해액."],
+      "applicants": ["120999900001"],
+      "pledges": [{"date": "20240611", "pledgee": "120999900004", "documentName": "근질권설정등록", "cause": "근질권설정계약"}]
+    },
+    {
+      "id": "synthetic_P10", "kind": "patent",
+      "applicationNumber": "1020189900010", "applicationDate": "20181120",
+      "registrationNumber": "1099900100000", "registrationDate": "20201015", "expirationDate": "20381120",
+      "title": "synthetic_이차전지 분리막 코팅 조성물",
+      "abstract": "세라믹 입자를 포함하는 코팅 조성물로 분리막의 열수축을 줄여 이차전지 안전성을 높인다.",
+      "ipc": ["H01M 50/449", "H01M 50/403"], "cpc": ["H01M 50/449"],
+      "claims": ["세라믹 입자와 바인더를 포함하는 이차전지 분리막 코팅 조성물."],
+      "applicants": ["120999900001"],
+      "pledges": [{"date": "20210405", "pledgee": "120999900004", "documentName": "질권설정등록", "cause": "질권설정계약", "released": "20230512"}]
+    },
+    {
+      "id": "synthetic_P11", "kind": "patent",
+      "applicationNumber": "1020199900011", "applicationDate": "20190527",
+      "registrationNumber": "1099900110000", "registrationDate": "20210407", "expirationDate": "20390527",
+      "title": "synthetic_합성곱 신경망 기반 영상 객체 인식 방법",
+      "abstract": "합성곱 신경망으로 카메라 영상의 객체를 인식하고 분류하는 방법이다.",
+      "ipc": ["G06N 3/08", "G06V 10/82"], "cpc": ["G06V 10/82"],
+      "claims": ["카메라 영상을 합성곱 신경망에 입력하여 객체를 인식하고 분류하는 단계를 포함하는 영상 객체 인식 방법."],
+      "applicants": ["120999900002"]
+    },
+    {
+      "id": "synthetic_P12", "kind": "patent",
+      "applicationNumber": "1020209900012", "applicationDate": "20200303",
+      "registrationNumber": "1099900120000", "registrationDate": "20220110", "expirationDate": "20400303",
+      "title": "synthetic_영상 압축 장치",
+      "abstract": "영상 신호를 블록 단위로 변환하여 압축하는 장치이다.",
+      "ipc": ["H04N 19/60"], "cpc": ["H04N 19/60"],
+      "claims": ["영상 신호를 블록 단위로 변환하는 변환부를 포함하는 영상 압축 장치."],
+      "applicants": ["120999900011"]
+    },
+    {
+      "id": "synthetic_P13", "kind": "patent",
+      "applicationNumber": "1020249900013", "applicationDate": "20240115",
+      "title": "synthetic_경량 신경망을 이용한 엣지 영상 인식 장치",
+      "abstract": "연산 자원이 제한된 엣지 기기에서 경량 신경망으로 카메라 영상의 객체를 인식한다.",
+      "ipc": ["G06V 10/82", "G06N 3/0495"], "cpc": ["G06N 3/0495"],
+      "claims": ["경량 신경망으로 카메라 영상의 객체를 인식하는 엣지 영상 인식 장치."],
+      "applicants": ["120999900001"],
+      "openDate": "20250718", "status": "공개"
+    },
+    {
+      "id": "synthetic_U01", "kind": "utility",
+      "applicationNumber": "2020199900001", "applicationDate": "20190205",
+      "registrationNumber": "2099900010000", "registrationDate": "20190820", "expirationDate": "20290205",
+      "title": "synthetic_카메라 모듈 고정용 브래킷",
+      "abstract": "영상 감시 카메라 모듈을 벽면에 고정하는 각도 조절 브래킷이다.",
+      "ipc": ["F16M 13/02", "G03B 17/56"], "cpc": ["F16M 13/02"],
+      "claims": ["벽면 고정판과, 카메라 모듈을 지지하는 각도 조절부를 포함하는 카메라 모듈 고정용 브래킷."],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_T01", "kind": "trademark",
+      "applicationNumber": "4020199900001", "applicationDate": "20190110",
+      "registrationNumber": "4099900010000", "registrationDate": "20200305", "expirationDate": "20300305",
+      "title": "synthetic_GASANGVISION",
+      "tmClass": ["09"],
+      "goods": [{"cls": "09", "sim": "G390802", "name": "영상인식용 컴퓨터 소프트웨어"}, {"cls": "09", "sim": "G0901", "name": "감시카메라"}],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_T02", "kind": "trademark",
+      "applicationNumber": "4020209900002", "applicationDate": "20200620",
+      "registrationNumber": "4099900020000", "registrationDate": "20210812", "expirationDate": "20310812",
+      "title": "synthetic_GASANG AI",
+      "tmClass": ["09", "42"],
+      "goods": [{"cls": "09", "sim": "G390802", "name": "인공지능 영상분석 소프트웨어"}, {"cls": "42", "sim": "S123301", "name": "컴퓨터 소프트웨어 설계업"}],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_T03", "kind": "trademark",
+      "applicationNumber": "4020189900003", "applicationDate": "20180402",
+      "registrationNumber": "4099900030000", "registrationDate": "20190510", "expirationDate": "20290510",
+      "title": "synthetic_가상배터리",
+      "tmClass": ["09"],
+      "goods": [{"cls": "09", "sim": "G390601", "name": "축전지"}],
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_D01", "kind": "design",
+      "applicationNumber": "3020199900001", "applicationDate": "20190311",
+      "registrationNumber": "3099900010000", "registrationDate": "20191120", "expirationDate": "20390311",
+      "title": "synthetic_감시카메라", "articleName": "synthetic_감시카메라", "designClass": "H415",
+      "applicants": ["120999900001"]
+    },
+    {
+      "id": "synthetic_D02", "kind": "design",
+      "applicationNumber": "3020209900002", "applicationDate": "20200915",
+      "registrationNumber": "3099900020000", "registrationDate": "20210420", "expirationDate": "20400915",
+      "title": "synthetic_카메라 브래킷", "articleName": "synthetic_카메라 브래킷", "designClass": "M325",
+      "applicants": ["120999900001"]
+    }
+  ],
+  "scenarios": {
+    "default_submission": [
+      "10-9990001", "1099900020000", "10-2017-9900006", "10-9990005", "1099900070000",
+      "10-9990008", "10-9990009", "10-9990010", "10-9990011", "10-9990012",
+      "10-2024-9900013", "10-9999999", "20-9990001", "40-9990001", "30-9990001",
+      "10-9990001", "1.0999E+12"
+    ]
+  }
+}

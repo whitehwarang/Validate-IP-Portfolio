@@ -1,0 +1,62 @@
+# Windows exe 빌드·검증. 지시서 §16.2 선택 항목.
+# - 실제 API Key를 쓰지 않고 실제 API 테스트를 실행하지 않는다(외부 통신은 패키지 설치뿐, 가짜 KIPRIS 서버 사용).
+# - 단계: build_exe.ps1(pytest → JS → PyInstaller → 실행 파일 스모크 → 릴리스 점검) → 기동 시간·SHA-256
+#         → 브라우저 E2E(개발 모드, 실행 파일) → 엑셀 시트 값 비교 → 아티팩트 업로드
+# - 결과는 실행 주석(notice/error)과 작업 요약에 남는다(packaging/ci_windows.py).
+# - 최종 릴리스 빌드는 §20 릴리스 게이트 보고와 사용자 승인 후에 실행한다.
+name: build-windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/confident-fermi-sd9y09]
+    paths:
+      - "web/**"
+      - "relay/**"
+      - "packaging/**"
+      - "tests/**"
+      - "tools/**"
+      - ".github/workflows/build-windows.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      # 이 저장소는 SHA-256 객체 형식이라 actions/checkout(SHA-1 전제)을 쓸 수 없어 git으로 직접 받는다.
+      # 이력 전체를 받는다(릴리스 점검의 git 이력 Key 검색용).
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$AUTH" fetch -q --no-tags origin "+${GITHUB_REF}:refs/remotes/origin/ci"
+          git checkout -q --detach "$GITHUB_SHA"
+          git log --oneline -1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: E2E tools (Playwright 1.63.0, openpyxl 3.1.5)
+        shell: pwsh
+        run: |
+          npm install -g playwright@1.63.0
+          playwright install chromium
+          python -m pip install openpyxl==3.1.5
+      - name: Build and verify
+        shell: pwsh
+        run: python packaging\ci_windows.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: IPPortfolioValidator-windows
+          path: dist/IPPortfolioValidator_v*.exe
+          retention-days: 14
+          if-no-files-found: ignore
