@@ -116,6 +116,7 @@
 | 쓰지 않는 중계 오퍼레이션 3개가 허용 목록에 남음 | Phase 0 초안 유지 | 제거, 허용 목록 = 사용 목록 시험 추가 |
 | 업스트림 응답 본문의 Key 방어 없음 | 본문 무변경 원칙 | Key가 섞여 오면 마스킹(`redact_key`) |
 | 실행 파일 이름에 버전 없음 | spec 이름 고정 | `IPPortfolioValidator_v{버전}` |
+| 사용자 Windows PC 빌드에서 JS 테스트 2건 실패(2026-12-13 사용자 보고) | JS 테스트가 `python3`를 고정 호출(Windows에서는 Store 바로가기라 실행 안 됨), 빌드 가상환경에 openpyxl 없음. CI 러너에는 둘 다 있어 드러나지 않음 | Python 경로를 `PYTHON` 환경변수 → Windows `python` 순으로 찾고, build_exe.ps1이 빌드 가상환경 Python을 지정. openpyxl이 없으면 해당 1건은 통과가 아닌 '미검증'으로 표시. CI는 openpyxl 있는 Python으로 한 번 더 실행 |
 
 ## 7. 미검증 항목과 사유
 

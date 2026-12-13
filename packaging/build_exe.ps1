@@ -18,6 +18,8 @@ Write-Host "[2/6] 단위 테스트 (중계기 pytest, 화면 로직 Node.js)"
 & $py -m pytest -v tests\relay
 if ($LASTEXITCODE -ne 0) { throw "중계기 테스트 실패: 빌드를 중단합니다." }
 if (Get-Command node -ErrorAction SilentlyContinue) {
+  # JS 테스트가 부르는 Python을 빌드 가상환경으로 고정한다(Windows의 python3는 Store 바로가기일 수 있음).
+  $env:PYTHON = (Resolve-Path $py).Path
   node tests\js\run.js
   if ($LASTEXITCODE -ne 0) { throw "JS 테스트 실패: 빌드를 중단합니다." }
 } else { Write-Warning "Node.js가 없어 JS 단위 테스트를 건너뜀(TEST_REPORT에 미검증으로 기록)" }

@@ -12,7 +12,7 @@ const net = require('net');
 const assert = require('assert/strict');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const PY = process.env.PYTHON || 'python3';
+const PY = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 // IPV_RELAY_BIN: 패키징된 실행 파일로 중계기를 띄워 같은 흐름을 검사한다(개발 모드와 결과 비교, 시나리오 40).

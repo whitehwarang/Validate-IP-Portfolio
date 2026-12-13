@@ -1,7 +1,6 @@
 'use strict';
-const { execFileSync } = require('child_process');
 const path = require('path');
-const { ROOT } = require('./harness');
+const { ROOT, py } = require('./harness');
 
 /* 가상 KIPRIS: JS(MockTransport)와 Python(fake_server)이 같은 요청에 바이트 단위로 같은 XML을 내는지 확인 */
 const CASES = [
@@ -38,15 +37,15 @@ module.exports = ({ test, assert, loadCore }) => {
   const parse = (op, q) => IPV.xml.parse(render(op, q));
 
   test('JS 가상 응답 = Python 가짜 서버 응답(바이트 동일)', () => {
-    const py = execFileSync('python3', ['-c', [
+    const pyOut0 = py(['-c', [
       'import json,sys', `sys.path.insert(0, ${JSON.stringify(path.join(ROOT, 'tests', 'fake_kipris'))})`,
       'import fake_server as f', 'd=f.load_data()', 'cases=json.loads(sys.stdin.read())',
       'out=[]',
       'for op,q in cases:',
       '    try: out.append(f.render(d,op,q))',
       '    except (ValueError,KeyError): out.append(f.error_xml(f.OLD if op in ("reg.info","reg.lastRightHolder","patent.cpc","patent.claim","trademark.goods","trademark.simcode") else f.NEW,"10","INVALID_REQUEST_PARAMETER_ERROR"))',
-      'print(json.dumps(out, ensure_ascii=False))'].join('\n')], { input: JSON.stringify(CASES), encoding: 'utf8' });
-    const pyOut = JSON.parse(py);
+      'print(json.dumps(out, ensure_ascii=False))'].join('\n')], { input: JSON.stringify(CASES) });
+    const pyOut = JSON.parse(pyOut0);
     CASES.forEach(([op, q], i) => assert.equal(render(op, q), pyOut[i], `${op} ${JSON.stringify(q)}`));
   });
 

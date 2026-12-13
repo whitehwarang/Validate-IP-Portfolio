@@ -171,6 +171,8 @@ powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 
 순서: 빌드용 가상환경 → 고정 버전 설치(`packaging/requirements-build.txt`, `requirements-dev.txt`) → 단위 테스트(pytest, Node가 있으면 JS) → PyInstaller onefile 빌드 → 스모크 테스트(기동, `/api/health`, 화면 제공, 잘못된 토큰 거부, 중복 실행, 종료 후 잔류 없음, 콘솔 Key 미노출) → 릴리스 점검(`tools/release_check.py`) → 크기·SHA-256 출력. 어느 단계든 실패하면 중단합니다. 결과: `dist\IPPortfolioValidator_v0.1.0.exe`.
 
+JS 테스트 중 엑셀 파일 구조 검사 1건은 Python `openpyxl`이 있어야 실행됩니다. 빌드 가상환경에는 설치하지 않으므로 이 1건은 "미검증"으로 표시되고 빌드는 계속됩니다(실패가 아님). 직접 확인하려면 `.venv-build\Scripts\python.exe -m pip install openpyxl==3.1.5` 후 다시 빌드합니다.
+
 GitHub Actions `.github/workflows/build-windows.yml`도 있습니다(개발 브랜치 push 또는 수동 실행, 실제 Key·실제 API 테스트 미사용). 단위 테스트·빌드·실행 파일 스모크·릴리스 점검·브라우저 E2E(개발 모드와 실행 파일의 엑셀 결과 비교)를 실행하고 exe를 아티팩트로 올립니다.
 
 Windows 검증 절차(빌드 후 TEST_REPORT.md에 기록):

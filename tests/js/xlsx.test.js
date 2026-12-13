@@ -3,7 +3,7 @@ const zlib = require('zlib');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { py, pyHas, skip } = require('./harness');
 
 module.exports = ({ test, assert, loadCore }) => {
   const { IPV, synthetic } = loadCore();
@@ -40,6 +40,7 @@ module.exports = ({ test, assert, loadCore }) => {
   test('XLSX 아닌 파일은 오류', async () => { await assert.rejects(XL.readRows(new TextEncoder().encode('hello')), /XLSX/); });
 
   test('10개 시트 보고서: openpyxl로 열림·시트 이름·테스트 데이터 표시·수식 없음', async () => {
+    if (!pyHas('openpyxl')) skip('Python openpyxl이 없어 실행하지 못함(pip install openpyxl==3.1.5 후 다시 실행)');
     const E = IPV.engine;
     const t = new IPV.transport.MockTransport(synthetic, { delayMs: 0 });
     const s = new E.Session(t, { today: '20261211' });
@@ -56,7 +57,7 @@ module.exports = ({ test, assert, loadCore }) => {
     const f = path.join(os.tmpdir(), `ipv_test_${process.pid}.xlsx`);
     fs.writeFileSync(f, bytes);
     try {
-      const out = execFileSync('python3', ['-c', [
+      const out = py(['-c', [
         'import json,sys,openpyxl', 'wb=openpyxl.load_workbook(sys.argv[1])', 'res={"names":wb.sheetnames,"banner":[],"formulas":0,"sheet3":[]}',
         'for ws in wb.worksheets:',
         '    res["banner"].append(str(ws["A1"].value))',
@@ -65,7 +66,7 @@ module.exports = ({ test, assert, loadCore }) => {
         '            if c.data_type=="f": res["formulas"]+=1',
         'res["sheet3"]=[[c.value for c in r] for r in wb["03_제출권리"].iter_rows(min_row=2,max_row=4)]',
         'res["types"]=sorted({c.data_type for r in wb["03_제출권리"].iter_rows(min_row=3) for c in r[3:5] if c.value is not None})',
-        'print(json.dumps(res,ensure_ascii=False))'].join('\n'), f], { encoding: 'utf8' });
+        'print(json.dumps(res,ensure_ascii=False))'].join('\n'), f]);
       const r = JSON.parse(out);
       assert.deepEqual(r.names, ['01_검증요약', '02_대표권리자', '03_제출권리', '04_오류의심', '05_전체보유권리', '06_미제출권리', '07_연관권리추천', '08_추가평가검토', '09_권리관계', '10_조회오류']);
       assert.ok(r.banner.every((b) => b.includes('테스트 데이터')), r.banner.join('|'));
