@@ -233,3 +233,103 @@ def test_upstream_body_key_redacted():
     assert urllib.parse.quote(key, safe="").encode() not in out and urllib.parse.quote_plus(key).encode() not in out
     assert out.count(b"synt********") == 3
     assert redact_key(b"<ok/>", key) == b"<ok/>"
+
+
+# ---- 보안 점검(2026-12-13)으로 추가 ----------------------------------------
+
+@pytest.mark.parametrize("url,ok", [
+    ("http://127.0.0.1:8799", True),
+    ("http://localhost:8799/", True),
+    ("http://127.0.0.1:@evil.example.com", False),       # 사용자 정보로 다른 호스트 지정
+    ("http://127.0.0.1:8799@evil.example.com", False),
+    ("http://localhost.evil.example.com:80", False),
+    ("http://127.0.0.1:8799/path", False),
+    ("https://127.0.0.1:8799", False),
+    ("http://127.0.0.1", False),                          # 포트 없음
+    ("http://127.0.0.1:99999", False),                    # 잘못된 포트
+])
+def test_test_upstream_must_be_local(url, ok):
+    from relay.__main__ import local_test_upstream_ok
+    assert local_test_upstream_ok(url) is ok
+
+
+def test_upstream_cli_rejects_userinfo_bypass():
+    from relay.__main__ import parse_args
+    with pytest.raises(SystemExit):
+        parse_args(["--upstream", "http://127.0.0.1:@evil.example.com", "--no-browser"])
+
+
+def test_upstream_redirect_not_followed(relay_factory):
+    """업스트림이 다른 주소로 리디렉션해도 따라가지 않는다(Key가 붙은 요청이 다른 곳으로 가거나 그 응답이 화면에 전달되지 않음)."""
+    import http.server
+    import threading
+    hits = []
+
+    class Target(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *a):
+            pass
+
+    target = http.server.HTTPServer(("127.0.0.1", 0), Target)
+    threading.Thread(target=target.serve_forever, daemon=True).start()
+    loc = f"http://127.0.0.1:{target.server_address[1]}/steal"
+
+    class Redir(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", loc)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    redir = http.server.HTTPServer(("127.0.0.1", 0), Redir)
+    threading.Thread(target=redir.serve_forever, daemon=True).start()
+    try:
+        rf = relay_factory()
+        rf.state.client.cfg.upstream_base = f"http://127.0.0.1:{redir.server_address[1]}"
+        rf.state.client.cfg.max_retries = 0
+        st, _, body = rf.api("GET", "/api/kipris/reg.info?registrationNumber=1099900010000")
+        assert st == 502 and body["errorCode"] == "UPSTREAM_HTTP_ERROR" and "302" in body["detail"]
+        assert hits == []
+    finally:
+        target.shutdown()
+        redir.shutdown()
+
+
+def test_csp_has_no_worker_or_data_images(relay):
+    st, hdrs, _ = relay.request("GET", "/", token=False)
+    pol = hdrs["content-security-policy"]
+    assert "worker-src 'none'" in pol and "data:" not in pol and "blob:" not in pol
+
+
+def test_idle_connections_time_out():
+    from relay.server import Handler
+    assert Handler.timeout and Handler.timeout <= 300
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "getuid"), reason="POSIX 전용(Windows TEMP는 사용자별)")
+def test_lock_file_is_per_user_and_ignores_foreign_or_symlink(tmp_path, monkeypatch):
+    import os
+    import relay.__main__ as m
+    lock = tmp_path / f"ipv_relay_{os.getuid()}.port"
+    monkeypatch.setattr(m, "LOCK_FILE", lock)
+    m.write_lock(8754)
+    assert lock.read_text() == "8754" and (lock.stat().st_mode & 0o077) == 0
+    assert m.read_lock() == "8754"
+    # 심볼릭 링크는 따라가 덮어쓰지 않고, 읽지도 않는다
+    lock.unlink()
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep")
+    lock.symlink_to(victim)
+    m.write_lock(9999)
+    assert victim.read_text() == "keep"
+    assert m.read_lock() is None
+    assert m.existing_instance_port() is None

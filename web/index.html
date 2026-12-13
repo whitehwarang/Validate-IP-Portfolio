@@ -1704,7 +1704,7 @@ R.buildSheets = function (ctx) {
 };
 R.fileName = (ctx) => {
   const at = new Date();
-  const name = ((ctx.result.meta && ctx.result.meta.repNames && ctx.result.meta.repNames[0]) || '결과').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30);
+  const name = ((ctx.result.meta && ctx.result.meta.repNames && ctx.result.meta.repNames[0]) || '결과').replace(/[\u0000-\u001F\u007F\\/:*?"<>|\s]+/g, '_').replace(/^[._]+/, '').slice(0, 30) || '결과';
   return `${ctx.mode === 'mock' ? '[테스트데이터]_' : ''}IP사전검증_${name}_${U.today(at)}.xlsx`;
 };
 

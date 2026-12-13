@@ -19,11 +19,11 @@
 | 계층 | 명령 | 결과 |
 |---|---|---|
 | JS 단위(핵심 로직) | `node tests/js/run.js` | **통과 97 / 97** (번호 정규화, 입력·CSV·XLSX 읽기, XML 해석, KIPRIS 응답 해석, JS↔Python 가짜 응답 바이트 일치 24건, 전송 계층, 검증 엔진, 엑셀, 유사도, LLM 인터페이스, 시나리오 보강) |
-| Python 단위(중계기) | `python -m pytest -q` | **통과 79 / 79** (보안 검사, 허용 목록, 파라미터 검증, 재시도, 호출 속도, 취소, Key 마스킹, 오류 분류, 기동·포트) |
+| Python 단위(중계기) | `python -m pytest -q` | **통과 93 / 93** (보안 검사(2026-12-13 보안 점검 14건 추가: 테스트 업스트림 우회, 리디렉션, CSP, 연결 시간 제한, 포트 파일), 허용 목록, 파라미터 검증, 재시도, 호출 속도, 취소, Key 마스킹, 오류 분류, 기동·포트) |
 | 통합(E2E) | `NODE_PATH=$(npm root -g) node tests/e2e/smoke.js` | **통과 4 / 4** — ① 실제 조회 모드(중계기 + 가짜 KIPRIS): 연결 테스트, 환경변수 Key 마스킹, 화면 Key 입력 후 소스에 미노출, 2~6단계 전체 흐름, 추천·재계산·선택 다운로드, 엑셀 10개 시트(openpyxl), CSP 위반·콘솔 오류 0건 ② 테스트 모드(file://): LLM 설정 비활성, 악성 입력 비실행, 전체 흐름 ③ 다른 출처 fetch 차단 ④ 종료 버튼으로 중계기 종료·콘솔 Key 미노출 |
 | 실제 API(pytest) | `python -m pytest -m live tests/live` | **통과 7 / 7** (실제 KIPRIS Plus, 호출 7회, 상한 20) — 연결, 잘못된 Key → 결과코드 30, 등록사항 구조 5건. Key 없이 실행하면 7건 모두 요청 없이 건너뜀 |
 | 실제 API(전체 흐름) | `node tests/live/flow.js` | **통과(2회)** — §4. 실제 제출 목록 11건으로 2~6단계 전 과정 완료(호출 42회 / 102회). 실행기 자체는 가짜 KIPRIS 서버로도 시험(가상 제출 17건 → 호출 37회) |
-| 패키징(Linux 시험 빌드) | `python -m PyInstaller packaging/ipv.spec …` → `python packaging/smoke_test.py dist/IPPortfolioValidator_v0.1.0` | **통과 13 / 13** (기동, 화면 제공·토큰/CSP 주입, 환경변수 Key 마스킹, 중계 호출, 잘못된 토큰 거부, 중복 실행 감지, 종료 버튼, 잠금 파일 정리, Ctrl+C 종료, 기본 인코딩 출력 리디렉션, _MEI 임시 폴더 정리, 종료 후 프로세스 잔류 없음, 콘솔 Key 미노출). `PYTHONUNBUFFERED` 없이 실행 |
+| 패키징(Linux 시험 빌드) | `python -m PyInstaller packaging/ipv.spec …` → `python packaging/smoke_test.py dist/IPPortfolioValidator_v0.1.0` | **통과 14 / 14** (기동, 잠금 파일 생성(사용자 전용), 화면 제공·토큰/CSP 주입, 환경변수 Key 마스킹, 중계 호출, 잘못된 토큰 거부, 중복 실행 감지, 종료 버튼, 잠금 파일 정리, Ctrl+C 종료, 기본 인코딩 출력 리디렉션, _MEI 임시 폴더 정리, 종료 후 프로세스 잔류 없음, 콘솔 Key 미노출). `PYTHONUNBUFFERED` 없이 실행 |
 | 개발 ↔ 패키징 결과 비교 | `IPV_RELAY_BIN=… IPV_DUMP=… node tests/e2e/smoke.js` | **통과(Linux, Windows)** — 같은 입력으로 만든 엑셀 10개 시트 값(조회 일시·버전·호출 수 행 제외)이 같음 |
 | 릴리스 점검 | `python tools/release_check.py --history --extra <dist>` | **통과** — 실제 Key 값으로 검색 0건(추적 파일 55개·git 이력 커밋 20개·Linux 시험 빌드), 외부 리소스 0건, 바인딩·속도 상한·CSP·업스트림 허용 목록·가상 데이터 동기화. Windows 실행에서는 Key가 없어 Key 검색만 '미검증'(나머지 통과). Windows exe는 Key 없는 CI에서 빌드되어 Key가 들어갈 경로가 없음 |
 | Windows exe 빌드·검증 | GitHub Actions `build-windows` → `packaging/ci_windows.py`(`build_exe.ps1` 전체 실행 포함) | **통과**(실행 48902144145): pytest 79/79(win32), JS 97/97, PyInstaller 빌드, 실행 파일 스모크 **12/12**(Ctrl+C 제외 전 항목), 브라우저 E2E 개발 모드 4/4·실행 파일 4/4, 엑셀 10개 시트 값 일치. `IPPortfolioValidator_v0.1.0.exe` 9.4MB, SHA-256 `5b530b2c1b04356923370bc25922aadf12399971721c4de52b927db643d53054`(시험 빌드, 최종 릴리스 아님), 기동 1.01~1.02초 |
@@ -133,7 +133,7 @@
 
 | 항목 | 상태 |
 |---|---|
-| JS 단위, Python 단위 테스트 전부 통과 | 충족 (97 / 79) |
+| JS 단위, Python 단위 테스트 전부 통과 | 충족 (97 / 93) |
 | 통합 테스트 통과 | 충족 (E2E 4/4, 개발↔패키징 비교: Linux·Windows) |
 | 보안 시나리오 28~32 | 충족 |
 | 실제 API 테스트 결과 기록 | 충족(§4: pytest 7/7, 전체 흐름 2회) |
