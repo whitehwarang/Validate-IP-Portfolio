@@ -124,6 +124,21 @@ def leftover_processes(binary: str) -> list[str]:
     return found
 
 
+def lock_files(tmp: str) -> list[str]:
+    return [n for n in os.listdir(tmp) if n.startswith("ipv_relay") and n.endswith(".port")]
+
+
+def lock_files_private(tmp: str) -> bool:
+    """실행 중 확인용 포트 파일이 있고, POSIX에서는 사용자 번호가 붙은 이름·본인 전용 권한인지."""
+    names = lock_files(tmp)
+    if len(names) != 1:
+        return False
+    if hasattr(os, "getuid"):
+        st = os.stat(os.path.join(tmp, names[0]))
+        return names[0] == f"ipv_relay_{os.getuid()}.port" and (st.st_mode & 0o077) == 0
+    return True
+
+
 def step(msg: str) -> None:
     print(f"[smoke] {msg}", flush=True)
 
@@ -151,6 +166,7 @@ def main(binary: str) -> int:
         if not started:
             raise RuntimeError("기동 실패: " + main_p.out()[-2000:])
 
+        res["잠금 파일 생성(사용자 전용)"] = lock_files_private(tmp)
         step("화면·Key·중계·토큰")
         st, hd, body = req(port, "GET", "/")
         html = body.decode("utf-8")
@@ -177,7 +193,7 @@ def main(binary: str) -> int:
                                                        "Content-Type": "application/json"})
         rc = main_p.wait(20)
         res["종료 버튼(API)으로 종료"] = st == 200 and rc == 0 and "종료되었습니다" in main_p.out()
-        res["잠금 파일 정리"] = not os.path.exists(os.path.join(tmp, "ipv_relay.port"))
+        res["잠금 파일 정리"] = not lock_files(tmp)
 
         if os.name == "posix":
             step("Ctrl+C")

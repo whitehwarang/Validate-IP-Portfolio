@@ -19,12 +19,14 @@ for (const f of fs.readdirSync(__dirname).filter((x) => x.endsWith('.test.js')).
 }
 
 (async () => {
-  let pass = 0, fail = 0, skipped = 0;
+  let pass = 0, fail = 0, skipped = 0, unverified = 0;
   for (const t of tests) {
     if (filter && !t.name.includes(filter)) { skipped++; continue; }
     try { await t.fn(); pass++; console.log(`  ok   ${t.name}`); }
-    catch (e) { fail++; console.log(`  FAIL ${t.name}\n       ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n       ')}`); }
+    catch (e) {
+      if (e && e.ipvSkip) { unverified++; console.log(`  미검증 ${t.name} — ${e.message}`); continue; }
+      fail++; console.log(`  FAIL ${t.name}\n       ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n       ')}`); }
   }
-  console.log(`\nJS 테스트: 통과 ${pass}, 실패 ${fail}${skipped ? `, 제외 ${skipped}` : ''} (전체 ${tests.length})`);
+  console.log(`\nJS 테스트: 통과 ${pass}, 실패 ${fail}${unverified ? `, 미검증 ${unverified}` : ''}${skipped ? `, 제외 ${skipped}` : ''} (전체 ${tests.length})`);
   process.exit(fail ? 1 : 0);
 })();

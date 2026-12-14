@@ -116,6 +116,14 @@ def startup_times(exe: str) -> None:
     add("notice" if None not in times else "error", "실행 파일 정보", lines)
 
 
+def js_with_openpyxl() -> None:
+    """빌드 가상환경에는 openpyxl이 없어 엑셀 검사 JS 시험이 미검증이 되므로, openpyxl이 있는 Python으로 한 번 더 돌린다."""
+    rc, out = run(["node", "tests/js/run.js"], dict(os.environ, PYTHON=sys.executable, PYTHONIOENCODING="utf-8"), 600)
+    m = re.search(r"JS 테스트: [^\n]+", out)
+    line = m.group(0) if m else f"종료 코드 {rc}"
+    add("notice" if rc == 0 and "미검증" not in line else "error", "JS 단위 테스트(openpyxl 있는 Python)", [line])
+
+
 def e2e(exe: str | None) -> None:
     npm_root = subprocess.run("npm root -g", shell=True, capture_output=True, text=True, errors="replace").stdout.strip()
     tmp = Path(tempfile.mkdtemp(prefix="ipv_e2e_"))
@@ -149,6 +157,7 @@ def main() -> int:
     exe = build()
     if exe:
         startup_times(exe)
+    js_with_openpyxl()
     e2e(exe)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     for level, title, msg in notes:

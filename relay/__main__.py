@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 import threading
+import urllib.parse
 import webbrowser
 from pathlib import Path
 
@@ -20,7 +21,56 @@ from .security import key_format_ok, mask_key
 from .server import INSTANCE_MARK, INSTANCE_PATH, RelayHTTPServer, RelayState, idle_watcher
 
 OFFICIAL_UPSTREAM = "https://plus.kipris.or.kr"
-LOCK_FILE = Path(tempfile.gettempdir()) / "ipv_relay.port"
+# 실행 중 확인용 포트 파일. Windows의 TEMP는 사용자별이지만 POSIX의 /tmp는 공용이므로 사용자 번호를 붙인다.
+LOCK_FILE = Path(tempfile.gettempdir()) / (
+    f"ipv_relay_{os.getuid()}.port" if hasattr(os, "getuid") else "ipv_relay.port")
+
+
+def _lock_owned_by_me(path: Path) -> bool:
+    """다른 사용자가 만든 파일·링크는 믿지 않는다(POSIX). Windows는 TEMP가 사용자별이라 검사하지 않는다."""
+    if not hasattr(os, "getuid"):
+        return True
+    try:
+        st = path.lstat()
+    except OSError:
+        return False
+    import stat
+    return stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid()
+
+
+def read_lock() -> str | None:
+    if not _lock_owned_by_me(LOCK_FILE):
+        return None
+    try:
+        return LOCK_FILE.read_text().strip()
+    except OSError:
+        return None
+
+
+def write_lock(port: int) -> None:
+    """심볼릭 링크를 따라가지 않고, 다른 사용자 파일은 덮어쓰지 않는다."""
+    try:
+        if LOCK_FILE.is_symlink() or (LOCK_FILE.exists() and not _lock_owned_by_me(LOCK_FILE)):
+            return
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(LOCK_FILE, flags, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(str(port))
+    except OSError:
+        pass
+
+
+def local_test_upstream_ok(url: str) -> bool:
+    """테스트용 업스트림은 http://127.0.0.1:포트 또는 http://localhost:포트 형태만 허용한다.
+    문자열 앞부분만 보면 'http://127.0.0.1:@다른호스트'처럼 사용자 정보를 이용해 다른 호스트로 보낼 수 있다."""
+    try:
+        u = urllib.parse.urlsplit(url)
+        port = u.port
+    except ValueError:
+        return False
+    return (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost") and port is not None
+            and u.username is None and u.password is None and u.path in ("", "/")
+            and not u.query and not u.fragment and "@" not in u.netloc)
 
 
 def parse_args(argv=None) -> Config:
@@ -38,9 +88,8 @@ def parse_args(argv=None) -> Config:
     p.add_argument("--verbose", action="store_true", help="요청 경로를 콘솔에 표시(쿼리·Key 제외)")
     p.add_argument("--upstream", default=OFFICIAL_UPSTREAM, help=argparse.SUPPRESS)  # 테스트 전용
     a = p.parse_args(argv)
-    if a.upstream != OFFICIAL_UPSTREAM and not a.upstream.startswith(("http://127.0.0.1:",
-                                                                       "http://localhost:")):
-        p.error("--upstream은 테스트용 로컬 주소만 허용됩니다.")
+    if a.upstream != OFFICIAL_UPSTREAM and not local_test_upstream_ok(a.upstream):
+        p.error("--upstream은 테스트용 로컬 주소(http://127.0.0.1:포트)만 허용됩니다.")
     cfg = Config(port=a.port, dev=a.dev, open_browser=not (a.no_browser or a.dev), rate_per_sec=a.rate,
                  max_concurrency=a.concurrency, idle_timeout_min=a.idle_timeout, proxy=a.proxy,
                  cafile=a.cafile, upstream_base=a.upstream, verbose=a.verbose)
@@ -54,8 +103,8 @@ def parse_args(argv=None) -> Config:
 def existing_instance_port() -> int | None:
     """이미 실행 중인 중계기가 있으면 그 포트를 돌려준다."""
     try:
-        port = int(LOCK_FILE.read_text().strip())
-    except (OSError, ValueError):
+        port = int(read_lock() or "")
+    except ValueError:
         return None
     try:
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
@@ -121,10 +170,7 @@ def main(argv=None) -> int:
     port = server.server_address[1]
     url = f"http://127.0.0.1:{port}/"
     if not cfg.dev:
-        try:
-            LOCK_FILE.write_text(str(port))
-        except OSError:
-            pass
+        write_lock(port)
 
     line = "=" * 64
     print(line)
@@ -154,7 +200,7 @@ def main(argv=None) -> int:
         state.keys.clear()
         if not cfg.dev:
             try:
-                if LOCK_FILE.read_text().strip() == str(port):
+                if read_lock() == str(port):
                     LOCK_FILE.unlink()
             except OSError:
                 pass

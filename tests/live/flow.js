@@ -32,7 +32,7 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
   const E = IPV.engine;
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const relay = spawn(process.env.PYTHON || 'python3', ['-m', 'relay', '--dev', '--no-browser', '--port', String(port), ...(UPSTREAM ? ['--upstream', UPSTREAM] : [])], { cwd: ROOT, env: process.env });
+  const relay = spawn(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-m', 'relay', '--dev', '--no-browser', '--port', String(port), ...(UPSTREAM ? ['--upstream', UPSTREAM] : [])], { cwd: ROOT, env: process.env });
   let out = '';
   relay.stdout.on('data', (d) => { out += d; }); relay.stderr.on('data', (d) => { out += d; });
   const stop = () => { try { relay.kill(); } catch (_) { /* 이미 종료 */ } };

@@ -122,6 +122,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "IPV-Relay"
     sys_version = ""
     protocol_version = "HTTP/1.1"
+    timeout = 120  # 요청을 끝내지 않고 붙잡는 연결이 스레드를 계속 차지하지 않게(초)
 
     @property
     def state(self) -> RelayState:

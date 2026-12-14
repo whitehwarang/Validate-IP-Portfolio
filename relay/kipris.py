@@ -232,6 +232,14 @@ def _is_loopback_url(url: str) -> bool:
         return False
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """업스트림이 다른 주소로 보내도 따라가지 않는다(다른 호스트·HTTP 평문으로의 전환 방지).
+    리디렉션 응답은 UPSTREAM_HTTP_ERROR(HTTP 3xx)로 처리된다."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class KiprisClient:
     def __init__(self, cfg: Config):
         self.cfg = cfg
@@ -250,7 +258,7 @@ class KiprisClient:
             proxies = urllib.request.getproxies()  # 환경변수 + Windows 레지스트리(시스템 프록시)
         self.proxies_in_use = bool(proxies)
         self._opener = urllib.request.build_opener(
-            urllib.request.ProxyHandler(proxies), urllib.request.HTTPSHandler(context=ctx))
+            urllib.request.ProxyHandler(proxies), urllib.request.HTTPSHandler(context=ctx), _NoRedirect())
 
     def build_url(self, op: Operation, params: list[tuple[str, str]], key: str) -> str:
         q = urllib.parse.urlencode(params + [(op.key_param, key)])
