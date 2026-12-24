@@ -108,6 +108,15 @@
 
 `registrationInfo`는 특허·실용·상표·디자인 등록번호 모두 동작(실측). 상표·디자인은 `titleOfInvention`이 비어 있어 명칭은 검색 결과(`title`, `articleName`)를 사용.
 
+### 4.6 양수 권리 보완: 원출원인 고객번호 검색 (2026-12-24 추가)
+
+고객번호 검색이 출원인 기준이라 양수 권리가 빠지는 한계(§4.2)를 **고객번호 검색만으로** 줄인다(등록권자명 검색 미사용 결정 유지).
+
+- 제출 권리 중 대표 권리자가 보유하고 권리 이전 기록이 있는 특허·실용신안(양수 권리)의 서지 `patent.biblio`에서 출원인 고객번호(`applicantInfoArray/applicantInfo/code`, 12자리, 실측)를 읽는다(권리당 1회, 6단계에서 재사용).
+- 그 번호(원출원인)로도 고객번호 검색을 하고, 찾은 후보도 `registrationInfo`로 현재 권리자를 확인해 **대표 권리자가 보유한 것만** 미제출로 집계한다. 보유 판단에는 원출원인 번호를 쓰지 않는다.
+- 원출원인의 등록 권리(선택 종류 합계)가 100건 이하면 자동 선택, 넘으면 표시만 하고 사용자가 고른다(대학·대기업처럼 큰 출처에서 1건 양수한 경우 호출 낭비 방지).
+- 확정 평가 대상 55건 홀드아웃 평가에서 후보 수집 재현율 58.2% → 96.4%(TEST_REPORT §9). 남는 누락은 제출하지 않은 출처에서 양수한 권리, 양수 상표·디자인(서지 출원인 정보를 쓰지 않음).
+
 ## 5. 호출량 추정 (구현 기준)
 
 N = 제출 권리 수, M = 후보(고객번호 검색 결과) 수, K = 미제출 보유 권리 수, P = 검색 페이지 수(500건 단위)
@@ -115,9 +124,10 @@ N = 제출 권리 수, M = 후보(고객번호 검색 결과) 수, K = 미제출
 | 단계 | 호출 수 | 화면 표시 |
 |---|---|---|
 | 제출 권리 조회 | 등록번호 입력 1회(`reg.info`), 출원번호 입력 2회(검색 + `reg.info`), 상표·디자인 등록번호는 명칭 확인 검색 1회 추가 | 3단계 버튼 옆 예상 호출 수 |
-| 후보 건수 확인 | 대표 고객번호 수 × 권리 종류 수 × 1(첫 페이지) | 4단계 표 |
+| 원출원인 확인 | 제출한 양수 특허·실용 × 1(`patent.biblio`, 6단계에서 재사용) | 4단계 진행 표시 |
+| 후보 건수 확인 | (대표 고객번호 + 원출원인 고객번호) × 권리 종류 수 × 1(첫 페이지) | 4단계 표(원출원인은 선택 상자) |
 | 후보 수집 | 나머지 페이지 (P−1) × 종류 | 4단계 예상 호출·소요 시간 |
-| 현재 권리자 확인 | M × 1(`reg.info`, 제출분과 겹치면 캐시 재사용) | 같은 곳 |
+| 현재 권리자 확인 | M × 1(`reg.info`, 제출분과 겹치면 캐시 재사용). 선택한 원출원인의 등록 권리도 M에 포함 | 같은 곳 |
 | 유사도 자료(기본) | 제출 특허·실용 서지 N₁ × 1(`patent.biblio`), 상표 지정상품 × 1(`trademark.goods`) | 6단계 예상 호출 수(이미 받은 자료 제외) |
 | 청구항(선택) | 미제출 특허·실용 K × 1(`patent.claim`) | 체크 시 반영 |
 | CPC(선택) | (제출 + 미제출 특허·실용) × 1(`patent.cpc`) | 체크 시 반영 |
@@ -149,9 +159,9 @@ Phase 0 초안에 있던 `reg.rightHolderV2`·`reg.infoV2`·`rightHolder.info`·
 
 | 응답 | 경로 | 쓰는 값 |
 |---|---|---|
-| 등록사항 `reg.info` | `response/body/items/registrationInfo` | `registrationRightInfo`(출원·등록번호/일자, 존속기간 만료일, 소멸일·소멸원인, 명칭), `registrationLastRightHolderInfo`(최종권리자 고객번호·명칭, 공동권리자는 요소 반복), `registrationRightRankInfo`(순위번호, 서류명, 말소 여부 `disappearanceFlag`), `registrationRightHolderInfo/registrationRightHolderInfoA`(순위 관련자: 권리자/의무자, 명칭), `registrationRightHolderInfoB`(순위별 원인: 양도·질권설정 등). 등록사항이 없으면 빈 `registrationInfo` |
+| 등록사항 `reg.info` | `response/body/items/registrationInfo` | `registrationRightInfo`(출원·등록번호/일자, 존속기간 만료일, 소멸일·소멸원인, 명칭, 원출원번호 `originalApplicationNumber`: 분할·변경 출원일 때만 값, 실측), `registrationLastRightHolderInfo`(최종권리자 고객번호·명칭, 공동권리자는 요소 반복), `registrationRightRankInfo`(순위번호, 서류명, 말소 여부 `disappearanceFlag`), `registrationRightHolderInfo/registrationRightHolderInfoA`(순위 관련자: 권리자/의무자, 명칭), `registrationRightHolderInfoB`(순위별 원인: 양도·질권설정 등). 등록사항이 없으면 빈 `registrationInfo` |
 | 신 체계 검색 | `response/header`(`successYN`, `resultCode`, `resultMsg`), `body/items/item`, `count/totalCount` | 특허: applicationNumber, registerNumber, registerStatus, inventionTitle, ipcNumber(`|` 구분), astrtCont, applicantName, 일자들. 상표: applicationNumber, registrationNumber, applicationStatus, title, classificationCode. 디자인: applicationNumber, registrationNumber, applicationStatus, articleName, designMainClassification |
-| 특허 서지 `patent.biblio` | `body/item/biblioSummaryInfoArray/biblioSummaryInfo`, `ipcInfoArray/ipcInfo`, `abstractInfoArray/abstractInfo/astrtCont`, `claimInfoArray/claimInfo/claim` | 명칭, IPC, 요약, 청구항 |
+| 특허 서지 `patent.biblio` | `body/item/biblioSummaryInfoArray/biblioSummaryInfo`, `ipcInfoArray/ipcInfo`, `abstractInfoArray/abstractInfo/astrtCont`, `claimInfoArray/claimInfo/claim`, `applicantInfoArray/applicantInfo`(`code`=출원인 특허고객번호, `name`) | 명칭, IPC, 요약, 청구항, 원출원인 고객번호(§4.6). 같은 응답의 `inventorInfoArray`·`familyInfoArray`·`priorityInfoArray`·`priorArtDocumentsInfoArray`·`rndInfoArray`(국가R&D)도 실측했으나 평가 대상과 비대상을 구분하지 못해(TEST_REPORT §9.3) 쓰지 않는다 |
 | 구 체계 | `response/header/resultCode`, `body/items/…` | CPC(`patent.cpc`), 청구항(`patent.claim`), 지정상품·유사군(`trademark.goods`) |
 
 ## 7. 번호 체계 (문서 예시 기준)

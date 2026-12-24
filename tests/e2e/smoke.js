@@ -35,6 +35,7 @@ async function checkPage(page, issues) {
 
 /** 가상 제출 목록으로 2~5단계 전체 흐름을 실행하고 결과 수치를 확인한다. */
 async function fullFlow(page, sampleText) {
+  await page.fill('#expected-name', '(주)다른기업'); // 의뢰 기업명이 대표 권리자와 다르면 경고(분류는 그대로)
   await page.fill('#num-input', sampleText);
   await page.click('#btn-parse');
   await page.waitForSelector('#btn-lookup:not([disabled])');
@@ -42,17 +43,26 @@ async function fullFlow(page, sampleText) {
   await page.waitForSelector('#holder-box:not(.hidden)', { timeout: 20000 });
   const firstHolder = await page.textContent('#holder-table tbody tr:first-child td:nth-child(2)');
   assert.equal(firstHolder.trim(), '120999900001');
+  assert.match(await page.textContent('#lookup-msg'), /의뢰 기업명\(\(주\)다른기업\)과 다릅니다/);
   await page.click('#btn-confirm-holder');
   await page.check('#kind-all');
   await page.click('#btn-count');
   await page.waitForSelector('#count-box:not(.hidden)', { timeout: 20000 });
-  assert.match(await page.textContent('#estimate-msg'), /후보 14건/);
+  assert.match(await page.textContent('#estimate-msg'), /후보 17건\(원출원인 1곳 포함\)/);
+  // 양수 권리(P06)의 원출원인 고객번호 행: 등록 3건 → 자동 선택
+  const exp = await page.$$eval('.expand-chk', (cs) => cs.map((c) => ({ v: c.value, on: c.checked })));
+  assert.deepEqual(exp, [{ v: '120999900002', on: true }]);
+  await page.uncheck('.expand-chk');
+  assert.match(await page.textContent('#estimate-msg'), /^후보 14건\./);
+  await page.check('.expand-chk');
   await page.click('#btn-verify');
   await page.waitForSelector('#result-box:not(.hidden)', { timeout: 30000 });
   const cards = await page.textContent('#result-cards');
-  assert.match(cards, /5\s*미제출 보유 권리/, cards);
+  assert.match(cards, /6\s*미제출 보유 권리/, cards);
+  assert.match(await page.textContent('#result-notes'), /확인 필요: 확정한 대표 권리자\(.*\)가 입력한 의뢰 기업명\(\(주\)다른기업\)과 다릅니다/);
+  assert.match(await page.textContent('#result-notes'), /원출원인 고객번호 검색으로 찾은 미제출 보유 권리 1건/);
   await page.click('#result-tabs button:nth-child(4)'); // 미제출 보유 권리 탭
-  assert.equal(await page.$$eval('#result-table tbody tr', (t) => t.length), 5);
+  assert.equal(await page.$$eval('#result-table tbody tr', (t) => t.length), 6);
   await page.click('#result-tabs button:nth-child(1)');
   const cats = await page.$$eval('#result-table tbody tr td:nth-child(15)', (tds) => tds.map((t) => t.textContent));
   for (const c of ['정상', '타인 소유', '권리 상태 이상', '확인 필요', '번호 오류', '조회 결과 없음', '미제출']) assert.ok(cats.includes(c), c + ' 없음: ' + cats.join(','));
@@ -65,14 +75,20 @@ async function fullFlow(page, sampleText) {
   // 6단계: 연관 권리 추천
   assert.match(await page.textContent('#result-cards'), /분석 전/);
   await page.waitForSelector('#btn-sim:not([disabled])');
-  assert.match(await page.textContent('#sim-estimate'), /미제출 권리 5건 비교. 추가 호출 약 \d+회/);
+  assert.match(await page.textContent('#sim-estimate'), /미제출 권리 6건 비교. 추가 호출 약 \d+회/);
   await page.click('#btn-sim');
   await page.waitForSelector('#sim-box:not(.hidden)', { timeout: 20000 });
-  assert.match(await page.textContent('#sim-msg'), /분석 완료: 미제출 권리 5건/);
-  assert.equal(await page.$$eval('#sim-table tbody tr', (t) => t.length), 5);
+  assert.match(await page.textContent('#sim-msg'), /분석 완료: 미제출 권리 6건/);
+  assert.equal(await page.$$eval('#sim-table tbody tr', (t) => t.length), 6);
   const top = await page.$$eval('#sim-table tbody tr:first-child td', (tds) => tds.map((t) => t.textContent));
   assert.match(top[2], /^10-9990003/, top.join('|'));
   assert.ok(/우선 검토|추가 검토/.test(top[6]), top[6]);
+  const second = await page.$$eval('#sim-table tbody tr:nth-child(2) td', (tds) => tds.map((t) => t.textContent));
+  assert.match(second[2], /^10-9990014/, second.join('|')); assert.match(second[6], /원출원인 경로/);
+  // 잔존 존속기간 반영 끄기·켜기(추가 호출 없음)
+  await page.uncheck('#opt-remain');
+  await page.waitForSelector('#sim-msg.ok');
+  await page.check('#opt-remain');
   assert.doesNotMatch(await page.textContent('#result-cards'), /분석 전/);
   await page.click('#result-tabs button:nth-child(5)'); // 추가 평가 추천 탭
   assert.ok((await page.$$eval('#result-table tbody tr', (t) => t.length)) >= 1);

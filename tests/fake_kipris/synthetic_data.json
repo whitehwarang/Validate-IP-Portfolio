@@ -139,6 +139,17 @@
       "applicants": ["120999900011"]
     },
     {
+      "id": "synthetic_P14", "kind": "patent",
+      "applicationNumber": "1020189900014", "applicationDate": "20180611",
+      "registrationNumber": "1099900140000", "registrationDate": "20200114", "expirationDate": "20380611",
+      "title": "synthetic_영상 객체 검출 신경망의 경량화 장치",
+      "abstract": "영상에서 객체를 검출하는 신경망의 합성곱 필터를 가지치기하여 연산량을 줄이면서 객체 인식 정확도를 유지한다.",
+      "ipc": ["G06V 10/82", "G06N 3/082"], "cpc": ["G06V 10/82"],
+      "claims": ["영상에서 객체를 검출하는 신경망의 합성곱 필터 중 중요도가 낮은 필터를 제거하는 가지치기부와, 가지치기한 신경망으로 객체를 인식하는 인식부를 포함하는 경량화 장치."],
+      "applicants": ["120999900002"],
+      "transfers": [{"date": "20220110", "to": ["120999900001"], "cause": "양도"}]
+    },
+    {
       "id": "synthetic_P13", "kind": "patent",
       "applicationNumber": "1020249900013", "applicationDate": "20240115",
       "title": "synthetic_경량 신경망을 이용한 엣지 영상 인식 장치",
