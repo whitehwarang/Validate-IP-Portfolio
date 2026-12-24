@@ -40,11 +40,38 @@ module.exports = ({ test, assert, loadCore }) => {
   });
   test('등급 경계와 임계값 변경', () => {
     const th = S.DEFAULT_THRESHOLDS;
-    assert.equal(S.grade(80, th).code, 'HIGH'); assert.equal(S.grade(79.9, th).code, 'MID'); assert.equal(S.grade(60, th).code, 'MID');
-    assert.equal(S.grade(40, th).code, 'REF'); assert.equal(S.grade(39.9, th).code, 'LOW'); assert.equal(S.grade(null, th).code, 'NA');
+    assert.deepEqual(th, { high: 55, mid: 45, low: 35 }); // 홀드아웃 평가로 조정한 기본값(TEST_REPORT §9)
+    assert.equal(S.grade(55, th).code, 'HIGH'); assert.equal(S.grade(54.9, th).code, 'MID'); assert.equal(S.grade(45, th).code, 'MID');
+    assert.equal(S.grade(35, th).code, 'REF'); assert.equal(S.grade(34.9, th).code, 'LOW'); assert.equal(S.grade(null, th).code, 'NA');
     assert.equal(S.grade(70, { high: 70, mid: 50, low: 30 }).code, 'HIGH');
   });
 
+  test('잔존 존속기간 계수: 12년 이상 1.0, 0년 0.6, 만료일 모르면 감점 없음', () => {
+    assert.deepEqual(S.REMAIN, { years: 12, floor: 0.6 });
+    assert.deepEqual(S.remainFactor('20381224', '20261224'), { years: 12, factor: 1 });
+    assert.equal(S.remainFactor('20461224', '20261224').factor, 1);
+    assert.equal(S.remainFactor('20321224', '20261224').factor, 0.8);
+    assert.equal(S.remainFactor('20361224', '20261224').factor, 0.933);
+    assert.deepEqual(S.remainFactor('20261224', '20261224'), { years: 0, factor: 0.6 });
+    assert.equal(S.remainFactor('20201224', '20261224').factor, 0.6);
+    assert.deepEqual(S.remainFactor('', '20261224'), { years: null, factor: 1 });
+  });
+  test('분할·변경 출원 관계: 사유 표시, 점수가 낮아도 최소 추가 검토', async () => {
+    const base = { kind: 'patent', ipc: ['G06V 10/82'], cpc: [], claims: [], exp: '20400101' };
+    const sub = [Object.assign({}, base, { regNo: '1099900010000', appNo: '1020189900001', origApp: '', title: '영상 객체 인식 장치', abstract: '합성곱 신경망으로 객체를 인식한다' })];
+    const cands = [
+      Object.assign({}, base, { regNo: '1099900140000', appNo: '1020219900014', origApp: '1020189900001', ipc: ['A01G 25/00'], title: '급수 밸브', abstract: '농장 급수 밸브를 제어한다' }),
+      Object.assign({}, base, { regNo: '1099900150000', appNo: '1020219900015', origApp: '', ipc: ['A01G 25/00'], title: '급수 밸브', abstract: '농장 급수 밸브를 제어한다' }),
+    ];
+    const rec = await S.recommend(sub, cands, { today: '20261211' });
+    const fam = rec.byReg['1099900140000'], other = rec.byReg['1099900150000'];
+    assert.equal(fam.family.length, 1); assert.ok(fam.familyFloor); assert.equal(fam.grade.code, 'MID');
+    assert.match(fam.reasons[0], /10-9990001와 분할·변경 출원\(이 권리가 제출 권리에서 나옴\) 관계/);
+    assert.equal(other.family.length, 0); assert.ok(['REF', 'LOW'].includes(other.grade.code));
+    assert.equal(S.familyLink({ origApp: 'X', appNo: 'A' }, { origApp: 'X', appNo: 'B' }), '같은 원출원에서 나온 분할·변경 출원');
+    assert.equal(S.familyLink({ origApp: '', appNo: 'A' }, { origApp: 'A', appNo: 'B' }), '분할·변경 출원(제출 권리가 이 권리에서 나옴)');
+    assert.equal(S.familyLink({ origApp: '', appNo: 'A' }, { origApp: '', appNo: 'B' }), '');
+  });
   async function pipeline(opts) {
     const t = new IPV.transport.MockTransport(synthetic, { delayMs: 0 });
     const s = new E.Session(t, { today: '20261211' });
@@ -90,6 +117,24 @@ module.exports = ({ test, assert, loadCore }) => {
     assert.ok(b.rec.byReg['1099900030000'].parts.claims != null);
     assert.equal(a.rec.byReg['1099900030000'].parts.claims, null); // 청구항 미수집 → 제외·재정규화
   });
+  test('추천 점수 = 유사도 × 잔존 계수(끄면 유사도 그대로), 사유에 표시', async () => {
+    const { data } = await pipeline({});
+    // P04 만료일을 2029-02로 바꾼 사본(잔존 약 2.2년)
+    const cands = data.candidates.map((d) => (d.regNo === '1099900040000' ? Object.assign({}, d, { exp: '20290211' }) : d));
+    const on = await S.recommend(data.submitted, cands, { today: '20261211' });
+    const off = await S.recommend(data.submitted, cands, { today: '20261211', remain: false });
+    const u1on = on.byReg['1099900040000'], u1off = off.byReg['1099900040000'];
+    assert.ok(u1on.remainApplied); assert.ok(u1on.remain.factor < 0.75 && u1on.remain.factor > 0.65, String(u1on.remain.factor));
+    assert.equal(u1on.score, Math.round(u1on.similarity * u1on.remain.factor * 10) / 10);
+    assert.equal(u1off.score, u1off.similarity); assert.equal(u1off.remainApplied, false);
+    assert.ok(u1on.reasons.some((x) => /잔존 존속기간 약 2\.\d년/.test(x)));
+    const p3 = on.byReg['1099900030000']; // 만료 2040 → 감점 없음
+    assert.equal(p3.score, p3.similarity); assert.equal(p3.remainApplied, false);
+    const t3 = on.byReg['4099900030000']; // 상표(만료 2029) → 갱신 가능해 감점 없음
+    assert.equal(t3.remain.factor, 1); assert.ok(t3.remain.renewable); assert.equal(t3.score, t3.similarity);
+    assert.equal(on.settings.remain, true); assert.equal(off.settings.remain, false);
+    assert.ok(on.notes.some((n) => /잔존 존속기간 계수/.test(n)));
+  });
   test('가중치 변경은 재조회 없이 재계산', async () => {
     const { data } = await pipeline({});
     const r1 = await S.recommend(data.submitted, data.candidates, {});
@@ -105,6 +150,11 @@ module.exports = ({ test, assert, loadCore }) => {
     assert.equal(s7.rows.length, rec.items.length); assert.equal(s8.rows.length, 1); assert.equal(s8.rows[0][2], '10-9990003');
     const s1 = sheets[0].rows.find((r) => r[0] === '유사도 분석 가중치');
     assert.match(s1[1], /IPC·CPC 30%/);
+    assert.match(sheets[0].rows.find((r) => r[0] === '잔존 존속기간 반영')[1], /^함/);
+    assert.equal(sheets[0].rows.find((r) => r[0] === '의뢰 기업명(입력)')[1], '입력 안 함');
+    const cols = s7.columns.map((c) => c.h);
+    ['추천 점수', '유사도(계수 적용 전)', '잔존 존속기간(년)', '잔존기간 계수', '수집 경로'].forEach((h) => assert.ok(cols.includes(h), h));
+    assert.equal(s7.rows[0].length, cols.length);
   });
   test('가중치·임계값 입력 검사', () => {
     const ok = S.checkSettings({ cls: '30', title: '20', abstract: '35', claims: '15' }, { high: '80', mid: '60', low: '40' });

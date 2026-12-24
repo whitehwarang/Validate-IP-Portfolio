@@ -56,6 +56,11 @@ module.exports = ({ test, assert, loadCore }) => {
     assert.deepEqual(r.pledges[0].pledgees, ['synthetic_가상은행 주식회사']);
     assert.deepEqual(r.lastHolders.map((h) => h.number), ['120999900001']);
   });
+  test('등록사항: 원출원번호(분할·변경 출원) 해석, 없으면 빈 값', () => {
+    const xml = '<response><header><resultCode>00</resultCode></header><body><items><registrationInfo><registrationRightInfo><registrationNumber>1099900140000</registrationNumber><applicationNumber>1020219900014</applicationNumber><originalApplicationNumber>1020189900001</originalApplicationNumber></registrationRightInfo></registrationInfo></items></body></response>';
+    assert.equal(K.parseRegInfo(IPV.xml.parse(xml)).originalApplicationNumber, '1020189900001');
+    assert.equal(K.parseRegInfo(parse('reg.info', { registrationNumber: '1099900010000' })).originalApplicationNumber, '');
+  });
   test('등록사항: 말소된 질권은 유효하지 않음', () => {
     const r = K.parseRegInfo(parse('reg.info', { registrationNumber: '1099900100000' }));
     assert.equal(r.pledges.length, 1); assert.equal(r.pledges[0].active, false);

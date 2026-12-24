@@ -154,6 +154,58 @@ module.exports = ({ test, assert, loadCore }) => {
     assert.equal(cmp.summary.complete, false); assert.equal(cmp.summary.coverage, null);
     assert.ok(cmp.summary.incompleteReasons.some((r) => /후보 검색/.test(r)));
   });
+  test('양수 권리의 원출원인 고객번호로 후보 수집 확장(보유 판단은 대표 권리자 번호로만)', async () => {
+    const t = new IPV.transport.MockTransport(synthetic, { delayMs: 0 });
+    const s = new E.Session(t, { today: TODAY });
+    const prep = IPV.input.prepare(IPV.input.splitText(synthetic.scenarios.default_submission.join('\n')), { year: 2026 });
+    const lookups = await E.lookupAll(s, prep.entries);
+    const before = s.calls;
+    const prior = await E.priorApplicantCustomers(s, lookups, [MAIN]);
+    // 제출한 양수 권리 P06(타사 출원 → 대표 권리자 양수)의 출원인만 나온다. 양도한 P05(현재 타사 보유)는 근거가 아니다.
+    assert.deepEqual(prior.map((p) => p.number), ['120999900002']);
+    assert.deepEqual(prior[0].regNos, ['1099900060000']);
+    assert.equal(prior.checked, 1); assert.equal(s.calls - before, 1); // 서지 1회
+    const searchCusts = [MAIN, '120999900002'];
+    const first = await E.searchCandidates(s, searchCusts, E.SEARCH_KINDS, { firstPageOnly: true });
+    const estAll = E.estimate(s, first, 500, searchCusts), estRep = E.estimate(s, first, 500, [MAIN]);
+    assert.ok(estAll.candidates > estRep.candidates);
+    const all = await E.searchCandidates(s, searchCusts, E.SEARCH_KINDS);
+    const verified = await E.verifyCandidates(s, all.items);
+    const holders = E.aggregateHolders(lookups);
+    const cmp = E.compare({ prep, lookups, custs: [MAIN], repNames: holders[0].names, verified, candidates: all.items, search: all, kinds: E.SEARCH_KINDS, today: TODAY });
+    const p14 = cmp.unsubmitted.find((r) => r.regNo === '1099900140000');
+    assert.ok(p14, '원출원인 검색으로 찾은 양수 권리(P14)가 미제출 보유로 잡혀야 함');
+    assert.ok(p14.viaPrior); assert.ok(p14.flags.includes(E.FLAG.TRANSFERRED_IN)); assert.match(p14.reason, /원출원인 고객번호\(120999900002\)/);
+    assert.equal(cmp.summary.viaPrior, 1);
+    // 원출원인이 지금 보유한 권리(P11)는 대표 권리자 보유로 세지 않는다
+    assert.ok(!cmp.unsubmitted.some((r) => r.regNo === '1099900110000'));
+    // 확장 없이 대표 권리자 번호만 쓰면 P14는 없다
+    const base = await runAll(synthetic.scenarios.default_submission);
+    assert.ok(!base.cmp.unsubmitted.some((r) => r.regNo === '1099900140000'));
+  });
+  test('원출원인 확장: 양수 권리가 없거나 상표·디자인이면 서지를 부르지 않음', async () => {
+    const t = new IPV.transport.MockTransport(synthetic, { delayMs: 0 });
+    const s = new E.Session(t, { today: TODAY });
+    const prep = IPV.input.prepare(IPV.input.splitText(['10-9990001', '10-9990002', '40-9990001'].join('\n')), { year: 2026 });
+    const lookups = await E.lookupAll(s, prep.entries);
+    const before = s.calls;
+    const prior = await E.priorApplicantCustomers(s, lookups, [MAIN]);
+    assert.equal(prior.length, 0); assert.equal(s.calls, before);
+  });
+  test('의뢰 기업명과 대표 권리자 명칭 비교(법인 표기·공백 무시, 경고만)', async () => {
+    assert.equal(E.nameMatches('', ['x']), null);
+    assert.equal(E.nameMatches('(주)가상테크', ['synthetic_가상테크 주식회사']), true);
+    assert.equal(E.nameMatches('㈜ 가상테크', ['가상테크 주식회사']), true);
+    assert.equal(E.nameMatches('다른회사', ['가상테크 주식회사']), false);
+    const r = await runAll(synthetic.scenarios.default_submission);
+    const input = { prep: r.prep, lookups: r.lookups, custs: [MAIN], repNames: r.holders[0].names, verified: r.verified, candidates: r.all.items, search: r.all, kinds: E.SEARCH_KINDS, today: TODAY };
+    const bad = E.compare(Object.assign({}, input, { expectedName: '(주)다른기업' }));
+    assert.equal(bad.summary.nameMatch, false); assert.equal(bad.summary.warnings[0].code, 'EXPECTED_NAME_MISMATCH');
+    assert.deepEqual(bad.summary.counts, r.cmp.summary.counts); // 분류는 바꾸지 않는다
+    const ok = E.compare(Object.assign({}, input, { expectedName: '가상테크' }));
+    assert.equal(ok.summary.nameMatch, true); assert.equal(ok.summary.warnings.length, 0);
+    assert.equal(r.cmp.summary.nameMatch, null);
+  });
   test('질권 정보: 등록원부 순위 정보 없으면 확인 불가', () => {
     assert.equal(E.pledgeInfo({ found: true, ranks: [], pledges: [] }).label, '확인 불가');
     assert.equal(E.pledgeInfo(null).label, '확인 불가');

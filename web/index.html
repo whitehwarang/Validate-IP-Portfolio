@@ -130,13 +130,13 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
     <div class="body small">
       <ol>
         <li>1단계에서 KIPRIS Plus API Key를 등록하고 [연결 테스트]로 확인합니다(환경변수 <code>KIPRIS_API_KEY</code>로 미리 넣을 수 있음).</li>
-        <li>2단계에 의뢰인이 제출한 출원·등록번호를 붙여넣거나 CSV·XLSX 파일을 선택하고 [번호 확인]을 누릅니다. 출원/등록 구분이 모호한 번호는 유형을 직접 고릅니다.</li>
+        <li>2단계에 의뢰인이 제출한 출원·등록번호를 붙여넣거나 CSV·XLSX 파일을 선택하고 [번호 확인]을 누릅니다. 출원/등록 구분이 모호한 번호는 유형을 직접 고릅니다. 의뢰 기업명(선택)을 넣으면 대표 권리자 명칭과 다를 때 알려 줍니다.</li>
         <li>3단계에서 제출 권리의 등록사항을 조회해 현재 권리자를 집계하고, 대표 권리자의 특허고객번호를 확정합니다. 같은 명칭이라도 자동으로 합치지 않으며, 같은 권리자임을 확인한 경우에만 여러 번호를 함께 선택합니다.</li>
-        <li>4단계에서 권리 종류와 공동소유 조건을 고르고 [후보 건수 확인] → 예상 호출 수 확인 → [전체 확인 시작]을 누릅니다. 후보 전체의 현재 권리자를 권리별로 확인합니다(초당 50회 이하).</li>
+        <li>4단계에서 권리 종류와 공동소유 조건을 고르고 [후보 건수 확인] → 예상 호출 수 확인 → [전체 확인 시작]을 누릅니다. 제출한 양수 권리의 원출원인 고객번호도 표에 나오며 선택하면 함께 검색합니다(등록 100건 이하는 자동 선택). 후보 전체의 현재 권리자를 권리별로 확인합니다(초당 50회 이하).</li>
         <li>5단계에서 결과를 확인하고 엑셀로 내려받습니다. 실패한 건만 다시 조회할 수 있습니다.</li>
-        <li>6단계에서 미제출 보유 권리와 제출 권리의 정량 유사도를 계산해 추가 평가 검토 대상을 고릅니다. 가중치·임계값을 바꾸면 추가 호출 없이 다시 계산하며, 선택한 권리만 따로 엑셀로 내려받을 수 있습니다. LLM 연계는 향후 지원 예정이며 현재는 호출하지 않습니다.</li>
+        <li>6단계에서 미제출 보유 권리와 제출 권리의 정량 유사도에 잔존 존속기간 계수를 곱한 추천 점수로 추가 평가 검토 대상을 고릅니다. 가중치·임계값·잔존기간 반영을 바꾸면 추가 호출 없이 다시 계산하며, 선택한 권리만 따로 엑셀로 내려받을 수 있습니다. LLM 연계는 향후 지원 예정이며 현재는 호출하지 않습니다.</li>
       </ol>
-      <p>주의: 이 결과는 공식 등록원부 확인을 대체하지 않습니다. 특허고객번호 검색은 출원인 기준이라 양수받은 권리는 미제출 목록에서 빠질 수 있습니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가로 표시합니다.</p>
+      <p>주의: 이 결과는 공식 등록원부 확인을 대체하지 않습니다. 특허고객번호 검색은 출원인 기준이라, 제출하지 않은 출처에서 양수받은 권리는 미제출 목록에서 빠질 수 있습니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가로 표시합니다.</p>
     </div>
   </section>
 
@@ -188,6 +188,10 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
     <h2><span class="step">2</span>제출 권리 번호 입력</h2>
     <div class="body">
       <div class="row small muted">출원번호(예: 10-2019-1234567) 또는 등록번호(예: 10-1234567, 1012345670000)를 한 줄에 하나씩 붙여넣거나 CSV 파일을 선택하세요. 쉼표·탭·공백으로 구분해도 됩니다.</div>
+      <div class="row">
+        <label class="lbl" for="expected-name">의뢰 기업명(선택)</label>
+        <input id="expected-name" class="grow" type="text" autocomplete="off" spellcheck="false" maxlength="100" placeholder="예: (주)가상테크 — 입력하면 3단계 대표 권리자 명칭과 다를 때 알려 줍니다(이 화면 안에서만 사용)">
+      </div>
       <textarea id="num-input" spellcheck="false" placeholder="10-1234567&#10;10-2019-0012345&#10;40-0123456"></textarea>
       <div class="row">
         <input id="file-input" type="file" accept=".csv,.txt,.tsv,.xlsx">
@@ -237,7 +241,7 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
         <span class="grow"></span>
         <button id="btn-count" type="button" class="primary" disabled>후보 건수 확인</button>
       </div>
-      <div class="small muted">특허고객번호 검색은 <b>출원인 기준</b>입니다. 다른 사람에게서 양수받은 권리는 검색되지 않아 미제출 목록에 나오지 않을 수 있고, 이미 양도한 권리는 검색되므로 후보 전체의 현재 권리자를 권리별로 확인합니다(권리당 등록사항 조회 1회, 초당 50회 이하).</div>
+      <div class="small muted">특허고객번호 검색은 <b>출원인 기준</b>입니다. 다른 사람에게서 양수받은 권리는 대표 권리자 번호로 검색되지 않으므로, 제출한 양수 권리(특허·실용신안)의 <b>원출원인 고객번호</b>도 함께 검색할 수 있습니다(등록 100건 이하는 자동 선택). 이미 양도한 권리도 검색되므로 후보 전체의 현재 권리자를 권리별로 확인해 대표 권리자 보유분만 집계합니다(권리당 등록사항 조회 1회, 초당 50회 이하).</div>
       <div id="count-progress" class="progress hidden"><progress max="1" value="0"></progress><span class="plabel"></span><button type="button" class="btn-cancel danger">취소</button></div>
       <div id="count-box" class="hidden">
         <div id="count-table" class="tablewrap"></div>
@@ -278,7 +282,7 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
   <section class="card disabled" id="sec-extra">
     <h2><span class="step">6</span>연관 권리 추천(정량 유사도)</h2>
     <div class="body">
-      <div class="small muted">미제출 보유 권리를 제출 권리와 비교해 유사도 순으로 보여 줍니다. 외부 AI·임베딩 서비스를 쓰지 않고 이 화면 안에서 계산합니다. 점수와 임계값은 초기 설정값이며 실제 가치평가 데이터로 검증된 기준이 아닙니다. 유사도는 경제적 가치·권리범위 중복·침해·담보 적격성을 뜻하지 않습니다.</div>
+      <div class="small muted">미제출 보유 권리를 제출 권리와 비교해 추천 점수 순으로 보여 줍니다. 외부 AI·임베딩 서비스를 쓰지 않고 이 화면 안에서 계산합니다. 기본 임계값과 잔존 존속기간 계수는 확정된 평가 대상 목록(5개사 55건)으로 한 홀드아웃 평가에서 정했으며 표본이 작아 계속 검증이 필요합니다. 점수는 경제적 가치·권리범위 중복·침해·담보 적격성을 뜻하지 않습니다.</div>
       <div class="row">
         <span class="lbl">특허·실용신안 가중치(%)</span>
         <label class="small">IPC·CPC <input type="number" class="numin sim-w" id="w-cls" min="0" max="100" step="1" value="30"></label>
@@ -289,15 +293,19 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
       </div>
       <div class="row">
         <span class="lbl">추천 임계값(점)</span>
-        <label class="small">우선 검토 <input type="number" class="numin sim-th" id="th-high" min="1" max="100" step="1" value="80"></label>
-        <label class="small">추가 검토 <input type="number" class="numin sim-th" id="th-mid" min="1" max="100" step="1" value="60"></label>
-        <label class="small">참고 <input type="number" class="numin sim-th" id="th-low" min="1" max="100" step="1" value="40"></label>
+        <label class="small">우선 검토 <input type="number" class="numin sim-th" id="th-high" min="1" max="100" step="1" value="55"></label>
+        <label class="small">추가 검토 <input type="number" class="numin sim-th" id="th-mid" min="1" max="100" step="1" value="45"></label>
+        <label class="small">참고 <input type="number" class="numin sim-th" id="th-low" min="1" max="100" step="1" value="35"></label>
         <button id="btn-sim-default" type="button">기본값으로</button>
       </div>
       <div class="row">
         <span class="lbl">추가 자료</span>
-        <label class="small"><input type="checkbox" id="opt-claims"> 미제출 특허·실용신안 청구항 조회(권리당 1회)</label>
+        <label class="small"><input type="checkbox" id="opt-claims"> 미제출 특허·실용신안 청구항 조회(권리당 1회, 켜면 관련 없는 권리의 점수가 낮아지는 경향)</label>
         <label class="small"><input type="checkbox" id="opt-cpc"> CPC 분류 조회(권리당 1회)</label>
+      </div>
+      <div class="row">
+        <span class="lbl">추천 점수</span>
+        <label class="small"><input type="checkbox" id="opt-remain" checked> 잔존 존속기간 반영(잔존 12년 이상 ×1.0, 짧을수록 낮아져 0년이면 ×0.6, 특허·실용신안·디자인, 추가 호출 없음)</label>
       </div>
       <div class="small muted">상표는 유사군·상품류·명칭, 디자인은 물품명·분류로 기초 연관성만 계산하며(가중치 고정), 서로 다른 권리 종류끼리는 비교하지 않습니다. 가중치·임계값을 바꾸면 이미 받은 자료로 다시 계산합니다(추가 호출 없음).</div>
       <div class="row">
@@ -322,7 +330,7 @@ footer.app { text-align: center; color: var(--muted); font-size: 12px; padding: 
   </section>
 </main>
 <footer class="app">외부로 전송하는 데이터는 KIPRIS Plus 조회 요청뿐입니다. 사용 통계·자동 업데이트 기능이 없습니다.</footer>
-<script type="application/json" id="ipv-synthetic">{"meta":{"name":"synthetic_ipv_dataset","version":1,"notice":"테스트 데이터: 모든 권리·인물·기업은 가상(synthetic_)이며 실제와 무관하다. 번호는 실제 번호 체계에서 쓰이지 않는 구간(등록 999xxxx, 출원 일련번호 99xxxxx)을 사용한다.","mainCustomer":"120999900001"},"customers":{"120999900001":{"name":"synthetic_가상테크 주식회사","address":"synthetic_서울특별시 가상구 테스트로 1","country":"KR"},"120999900011":{"name":"synthetic_가상테크 주식회사","address":"synthetic_부산광역시 예시구 샘플로 9","country":"KR"},"120999900002":{"name":"synthetic_타사전자 주식회사","address":"synthetic_경기도 가상시 모의로 2","country":"KR"},"220999900003":{"name":"synthetic_홍길동","address":"synthetic_대전광역시 가상구 시험로 3","country":"KR"},"120999900004":{"name":"synthetic_가상은행 주식회사","address":"synthetic_서울특별시 가상구 금융로 4","country":"KR"}},"rights":[{"id":"synthetic_P01","kind":"patent","applicationNumber":"1020189900001","applicationDate":"20180305","registrationNumber":"1099900010000","registrationDate":"20200110","expirationDate":"20380305","title":"synthetic_딥러닝 기반 영상 객체 인식 장치 및 방법","abstract":"합성곱 신경망을 이용하여 카메라 영상에서 객체를 검출하고 분류하는 영상 인식 장치를 제공한다. 특징 지도를 다중 해상도로 추출하여 작은 객체의 인식 정확도를 높인다.","ipc":["G06N 3/08","G06V 10/82","G06T 7/00"],"cpc":["G06N 3/084","G06V 10/82"],"claims":["카메라 영상을 입력받는 입력부와, 합성곱 신경망으로 다중 해상도 특징 지도를 추출하는 특징 추출부와, 상기 특징 지도로부터 객체를 검출하고 분류하는 인식부를 포함하는 영상 객체 인식 장치.","제1항에 있어서, 상기 인식부는 작은 객체에 가중치를 부여하는 영상 객체 인식 장치."],"applicants":["120999900001"]},{"id":"synthetic_P02","kind":"patent","applicationNumber":"1020199900002","applicationDate":"20190412","registrationNumber":"1099900020000","registrationDate":"20210215","expirationDate":"20390412","title":"synthetic_신경망을 이용한 영상 분할 학습 방법","abstract":"학습 데이터가 부족한 환경에서 신경망을 이용하여 영상의 객체 영역을 분할하는 학습 방법을 제공한다. 준지도 학습으로 라벨이 없는 영상을 활용한다.","ipc":["G06N 3/08","G06T 7/11"],"cpc":["G06N 3/0895","G06T 7/11"],"claims":["라벨이 있는 영상과 라벨이 없는 영상을 입력받는 단계와, 신경망으로 객체 영역을 분할하는 단계와, 준지도 손실로 상기 신경망을 학습시키는 단계를 포함하는 영상 분할 학습 방법."],"applicants":["120999900001"]},{"id":"synthetic_P03","kind":"patent","applicationNumber":"1020209900003","applicationDate":"20200720","registrationNumber":"1099900030000","registrationDate":"20220318","expirationDate":"20400720","title":"synthetic_다중 해상도 특징을 이용한 영상 객체 검출 장치","abstract":"합성곱 신경망에서 다중 해상도 특징 지도를 결합하여 카메라 영상의 객체를 검출하고 분류한다. 작은 객체의 검출 정확도를 높이는 영상 인식 기술이다.","ipc":["G06V 10/82","G06N 3/08"],"cpc":["G06V 10/82","G06N 3/084"],"claims":["카메라 영상에서 합성곱 신경망으로 다중 해상도 특징 지도를 추출하고 결합하는 특징부와, 결합된 특징 지도에서 객체를 검출하고 분류하는 검출부를 포함하는 영상 객체 검출 장치."],"applicants":["120999900001"]},{"id":"synthetic_P04","kind":"patent","applicationNumber":"1020179900004","applicationDate":"20171102","registrationNumber":"1099900040000","registrationDate":"20190905","expirationDate":"20371102","title":"synthetic_이차전지용 양극 활물질 및 그 제조방법","abstract":"니켈 함량이 높은 양극 활물질의 표면을 코팅하여 이차전지의 수명과 열 안정성을 개선한다.","ipc":["H01M 4/525","H01M 4/36"],"cpc":["H01M 4/525"],"claims":["니켈 함량이 80몰% 이상인 리튬 전이금속 산화물 코어와, 상기 코어 표면의 코팅층을 포함하는 이차전지용 양극 활물질."],"applicants":["120999900001"]},{"id":"synthetic_P05","kind":"patent","applicationNumber":"1020169900005","applicationDate":"20160610","registrationNumber":"1099900050000","registrationDate":"20180120","expirationDate":"20360610","title":"synthetic_스마트 농장용 자동 급수 제어 시스템","abstract":"토양 수분 센서 값에 따라 급수 밸브를 제어하는 스마트 농장 급수 시스템이다.","ipc":["A01G 25/16","G05B 19/042"],"cpc":["A01G 25/167"],"claims":["토양 수분 센서와, 급수 밸브와, 센서 값에 따라 밸브를 제어하는 제어부를 포함하는 자동 급수 제어 시스템."],"applicants":["120999900001"],"transfers":[{"date":"20230315","to":["120999900002"],"cause":"양도"}]},{"id":"synthetic_P06","kind":"patent","applicationNumber":"1020179900006","applicationDate":"20170822","registrationNumber":"1099900060000","registrationDate":"20190611","expirationDate":"20370822","title":"synthetic_영상 데이터 증강을 이용한 객체 인식 모델 학습 장치","abstract":"영상 데이터를 회전·잘라내기·색상 변환으로 증강하여 객체 인식 신경망 모델의 학습 성능을 높인다.","ipc":["G06N 3/08","G06V 10/774"],"cpc":["G06V 10/774"],"claims":["영상 데이터를 증강하는 증강부와, 증강된 영상으로 객체 인식 신경망을 학습시키는 학습부를 포함하는 학습 장치."],"applicants":["120999900002"],"transfers":[{"date":"20220110","to":["120999900001"],"cause":"양도"}]},{"id":"synthetic_P07","kind":"patent","applicationNumber":"1020129900007","applicationDate":"20120215","registrationNumber":"1099900070000","registrationDate":"20140303","expirationDate":"20320215","title":"synthetic_영상 감시 카메라의 움직임 검출 방법","abstract":"연속된 영상 프레임의 차이를 이용하여 감시 카메라 영상에서 움직이는 객체를 검출한다.","ipc":["G06T 7/20","H04N 7/18"],"cpc":["G06T 7/254"],"claims":["연속된 영상 프레임의 차분 영상을 구하는 단계와, 차분 영상에서 움직이는 객체를 검출하는 단계를 포함하는 움직임 검출 방법."],"applicants":["120999900001"],"termination":{"cause":"등록료불납","date":"20210303"}},{"id":"synthetic_P08","kind":"patent","applicationNumber":"1020199900008","applicationDate":"20191004","registrationNumber":"1099900080000","registrationDate":"20210830","expirationDate":"20391004","title":"synthetic_객체 추적을 위한 영상 처리 장치","abstract":"카메라 영상에서 검출된 객체를 프레임 사이에 추적하는 영상 처리 장치로서 신경망 특징을 이용해 객체를 다시 식별한다.","ipc":["G06T 7/246","G06V 10/82"],"cpc":["G06T 7/246"],"claims":["카메라 영상에서 객체를 검출하는 검출부와, 신경망 특징으로 프레임 사이의 객체를 추적하는 추적부를 포함하는 영상 처리 장치."],"applicants":["120999900001","220999900003"]},{"id":"synthetic_P09","kind":"patent","applicationNumber":"1020189900009","applicationDate":"20180918","registrationNumber":"1099900090000","registrationDate":"20200722","expirationDate":"20380918","title":"synthetic_이차전지 전해액 첨가제 및 이를 포함하는 이차전지","abstract":"고온에서 전해액 분해를 억제하는 첨가제를 포함하여 이차전지의 수명을 늘린다.","ipc":["H01M 10/0567","H01M 10/052"],"cpc":["H01M 10/0567"],"claims":["리튬염, 유기용매 및 고온 분해 억제 첨가제를 포함하는 이차전지용 전해액."],"applicants":["120999900001"],"pledges":[{"date":"20240611","pledgee":"120999900004","documentName":"근질권설정등록","cause":"근질권설정계약"}]},{"id":"synthetic_P10","kind":"patent","applicationNumber":"1020189900010","applicationDate":"20181120","registrationNumber":"1099900100000","registrationDate":"20201015","expirationDate":"20381120","title":"synthetic_이차전지 분리막 코팅 조성물","abstract":"세라믹 입자를 포함하는 코팅 조성물로 분리막의 열수축을 줄여 이차전지 안전성을 높인다.","ipc":["H01M 50/449","H01M 50/403"],"cpc":["H01M 50/449"],"claims":["세라믹 입자와 바인더를 포함하는 이차전지 분리막 코팅 조성물."],"applicants":["120999900001"],"pledges":[{"date":"20210405","pledgee":"120999900004","documentName":"질권설정등록","cause":"질권설정계약","released":"20230512"}]},{"id":"synthetic_P11","kind":"patent","applicationNumber":"1020199900011","applicationDate":"20190527","registrationNumber":"1099900110000","registrationDate":"20210407","expirationDate":"20390527","title":"synthetic_합성곱 신경망 기반 영상 객체 인식 방법","abstract":"합성곱 신경망으로 카메라 영상의 객체를 인식하고 분류하는 방법이다.","ipc":["G06N 3/08","G06V 10/82"],"cpc":["G06V 10/82"],"claims":["카메라 영상을 합성곱 신경망에 입력하여 객체를 인식하고 분류하는 단계를 포함하는 영상 객체 인식 방법."],"applicants":["120999900002"]},{"id":"synthetic_P12","kind":"patent","applicationNumber":"1020209900012","applicationDate":"20200303","registrationNumber":"1099900120000","registrationDate":"20220110","expirationDate":"20400303","title":"synthetic_영상 압축 장치","abstract":"영상 신호를 블록 단위로 변환하여 압축하는 장치이다.","ipc":["H04N 19/60"],"cpc":["H04N 19/60"],"claims":["영상 신호를 블록 단위로 변환하는 변환부를 포함하는 영상 압축 장치."],"applicants":["120999900011"]},{"id":"synthetic_P13","kind":"patent","applicationNumber":"1020249900013","applicationDate":"20240115","title":"synthetic_경량 신경망을 이용한 엣지 영상 인식 장치","abstract":"연산 자원이 제한된 엣지 기기에서 경량 신경망으로 카메라 영상의 객체를 인식한다.","ipc":["G06V 10/82","G06N 3/0495"],"cpc":["G06N 3/0495"],"claims":["경량 신경망으로 카메라 영상의 객체를 인식하는 엣지 영상 인식 장치."],"applicants":["120999900001"],"openDate":"20250718","status":"공개"},{"id":"synthetic_U01","kind":"utility","applicationNumber":"2020199900001","applicationDate":"20190205","registrationNumber":"2099900010000","registrationDate":"20190820","expirationDate":"20290205","title":"synthetic_카메라 모듈 고정용 브래킷","abstract":"영상 감시 카메라 모듈을 벽면에 고정하는 각도 조절 브래킷이다.","ipc":["F16M 13/02","G03B 17/56"],"cpc":["F16M 13/02"],"claims":["벽면 고정판과, 카메라 모듈을 지지하는 각도 조절부를 포함하는 카메라 모듈 고정용 브래킷."],"applicants":["120999900001"]},{"id":"synthetic_T01","kind":"trademark","applicationNumber":"4020199900001","applicationDate":"20190110","registrationNumber":"4099900010000","registrationDate":"20200305","expirationDate":"20300305","title":"synthetic_GASANGVISION","tmClass":["09"],"goods":[{"cls":"09","sim":"G390802","name":"영상인식용 컴퓨터 소프트웨어"},{"cls":"09","sim":"G0901","name":"감시카메라"}],"applicants":["120999900001"]},{"id":"synthetic_T02","kind":"trademark","applicationNumber":"4020209900002","applicationDate":"20200620","registrationNumber":"4099900020000","registrationDate":"20210812","expirationDate":"20310812","title":"synthetic_GASANG AI","tmClass":["09","42"],"goods":[{"cls":"09","sim":"G390802","name":"인공지능 영상분석 소프트웨어"},{"cls":"42","sim":"S123301","name":"컴퓨터 소프트웨어 설계업"}],"applicants":["120999900001"]},{"id":"synthetic_T03","kind":"trademark","applicationNumber":"4020189900003","applicationDate":"20180402","registrationNumber":"4099900030000","registrationDate":"20190510","expirationDate":"20290510","title":"synthetic_가상배터리","tmClass":["09"],"goods":[{"cls":"09","sim":"G390601","name":"축전지"}],"applicants":["120999900001"]},{"id":"synthetic_D01","kind":"design","applicationNumber":"3020199900001","applicationDate":"20190311","registrationNumber":"3099900010000","registrationDate":"20191120","expirationDate":"20390311","title":"synthetic_감시카메라","articleName":"synthetic_감시카메라","designClass":"H415","applicants":["120999900001"]},{"id":"synthetic_D02","kind":"design","applicationNumber":"3020209900002","applicationDate":"20200915","registrationNumber":"3099900020000","registrationDate":"20210420","expirationDate":"20400915","title":"synthetic_카메라 브래킷","articleName":"synthetic_카메라 브래킷","designClass":"M325","applicants":["120999900001"]}],"scenarios":{"default_submission":["10-9990001","1099900020000","10-2017-9900006","10-9990005","1099900070000","10-9990008","10-9990009","10-9990010","10-9990011","10-9990012","10-2024-9900013","10-9999999","20-9990001","40-9990001","30-9990001","10-9990001","1.0999E+12"]}}</script>
+<script type="application/json" id="ipv-synthetic">{"meta":{"name":"synthetic_ipv_dataset","version":1,"notice":"테스트 데이터: 모든 권리·인물·기업은 가상(synthetic_)이며 실제와 무관하다. 번호는 실제 번호 체계에서 쓰이지 않는 구간(등록 999xxxx, 출원 일련번호 99xxxxx)을 사용한다.","mainCustomer":"120999900001"},"customers":{"120999900001":{"name":"synthetic_가상테크 주식회사","address":"synthetic_서울특별시 가상구 테스트로 1","country":"KR"},"120999900011":{"name":"synthetic_가상테크 주식회사","address":"synthetic_부산광역시 예시구 샘플로 9","country":"KR"},"120999900002":{"name":"synthetic_타사전자 주식회사","address":"synthetic_경기도 가상시 모의로 2","country":"KR"},"220999900003":{"name":"synthetic_홍길동","address":"synthetic_대전광역시 가상구 시험로 3","country":"KR"},"120999900004":{"name":"synthetic_가상은행 주식회사","address":"synthetic_서울특별시 가상구 금융로 4","country":"KR"}},"rights":[{"id":"synthetic_P01","kind":"patent","applicationNumber":"1020189900001","applicationDate":"20180305","registrationNumber":"1099900010000","registrationDate":"20200110","expirationDate":"20380305","title":"synthetic_딥러닝 기반 영상 객체 인식 장치 및 방법","abstract":"합성곱 신경망을 이용하여 카메라 영상에서 객체를 검출하고 분류하는 영상 인식 장치를 제공한다. 특징 지도를 다중 해상도로 추출하여 작은 객체의 인식 정확도를 높인다.","ipc":["G06N 3/08","G06V 10/82","G06T 7/00"],"cpc":["G06N 3/084","G06V 10/82"],"claims":["카메라 영상을 입력받는 입력부와, 합성곱 신경망으로 다중 해상도 특징 지도를 추출하는 특징 추출부와, 상기 특징 지도로부터 객체를 검출하고 분류하는 인식부를 포함하는 영상 객체 인식 장치.","제1항에 있어서, 상기 인식부는 작은 객체에 가중치를 부여하는 영상 객체 인식 장치."],"applicants":["120999900001"]},{"id":"synthetic_P02","kind":"patent","applicationNumber":"1020199900002","applicationDate":"20190412","registrationNumber":"1099900020000","registrationDate":"20210215","expirationDate":"20390412","title":"synthetic_신경망을 이용한 영상 분할 학습 방법","abstract":"학습 데이터가 부족한 환경에서 신경망을 이용하여 영상의 객체 영역을 분할하는 학습 방법을 제공한다. 준지도 학습으로 라벨이 없는 영상을 활용한다.","ipc":["G06N 3/08","G06T 7/11"],"cpc":["G06N 3/0895","G06T 7/11"],"claims":["라벨이 있는 영상과 라벨이 없는 영상을 입력받는 단계와, 신경망으로 객체 영역을 분할하는 단계와, 준지도 손실로 상기 신경망을 학습시키는 단계를 포함하는 영상 분할 학습 방법."],"applicants":["120999900001"]},{"id":"synthetic_P03","kind":"patent","applicationNumber":"1020209900003","applicationDate":"20200720","registrationNumber":"1099900030000","registrationDate":"20220318","expirationDate":"20400720","title":"synthetic_다중 해상도 특징을 이용한 영상 객체 검출 장치","abstract":"합성곱 신경망에서 다중 해상도 특징 지도를 결합하여 카메라 영상의 객체를 검출하고 분류한다. 작은 객체의 검출 정확도를 높이는 영상 인식 기술이다.","ipc":["G06V 10/82","G06N 3/08"],"cpc":["G06V 10/82","G06N 3/084"],"claims":["카메라 영상에서 합성곱 신경망으로 다중 해상도 특징 지도를 추출하고 결합하는 특징부와, 결합된 특징 지도에서 객체를 검출하고 분류하는 검출부를 포함하는 영상 객체 검출 장치."],"applicants":["120999900001"]},{"id":"synthetic_P04","kind":"patent","applicationNumber":"1020179900004","applicationDate":"20171102","registrationNumber":"1099900040000","registrationDate":"20190905","expirationDate":"20371102","title":"synthetic_이차전지용 양극 활물질 및 그 제조방법","abstract":"니켈 함량이 높은 양극 활물질의 표면을 코팅하여 이차전지의 수명과 열 안정성을 개선한다.","ipc":["H01M 4/525","H01M 4/36"],"cpc":["H01M 4/525"],"claims":["니켈 함량이 80몰% 이상인 리튬 전이금속 산화물 코어와, 상기 코어 표면의 코팅층을 포함하는 이차전지용 양극 활물질."],"applicants":["120999900001"]},{"id":"synthetic_P05","kind":"patent","applicationNumber":"1020169900005","applicationDate":"20160610","registrationNumber":"1099900050000","registrationDate":"20180120","expirationDate":"20360610","title":"synthetic_스마트 농장용 자동 급수 제어 시스템","abstract":"토양 수분 센서 값에 따라 급수 밸브를 제어하는 스마트 농장 급수 시스템이다.","ipc":["A01G 25/16","G05B 19/042"],"cpc":["A01G 25/167"],"claims":["토양 수분 센서와, 급수 밸브와, 센서 값에 따라 밸브를 제어하는 제어부를 포함하는 자동 급수 제어 시스템."],"applicants":["120999900001"],"transfers":[{"date":"20230315","to":["120999900002"],"cause":"양도"}]},{"id":"synthetic_P06","kind":"patent","applicationNumber":"1020179900006","applicationDate":"20170822","registrationNumber":"1099900060000","registrationDate":"20190611","expirationDate":"20370822","title":"synthetic_영상 데이터 증강을 이용한 객체 인식 모델 학습 장치","abstract":"영상 데이터를 회전·잘라내기·색상 변환으로 증강하여 객체 인식 신경망 모델의 학습 성능을 높인다.","ipc":["G06N 3/08","G06V 10/774"],"cpc":["G06V 10/774"],"claims":["영상 데이터를 증강하는 증강부와, 증강된 영상으로 객체 인식 신경망을 학습시키는 학습부를 포함하는 학습 장치."],"applicants":["120999900002"],"transfers":[{"date":"20220110","to":["120999900001"],"cause":"양도"}]},{"id":"synthetic_P07","kind":"patent","applicationNumber":"1020129900007","applicationDate":"20120215","registrationNumber":"1099900070000","registrationDate":"20140303","expirationDate":"20320215","title":"synthetic_영상 감시 카메라의 움직임 검출 방법","abstract":"연속된 영상 프레임의 차이를 이용하여 감시 카메라 영상에서 움직이는 객체를 검출한다.","ipc":["G06T 7/20","H04N 7/18"],"cpc":["G06T 7/254"],"claims":["연속된 영상 프레임의 차분 영상을 구하는 단계와, 차분 영상에서 움직이는 객체를 검출하는 단계를 포함하는 움직임 검출 방법."],"applicants":["120999900001"],"termination":{"cause":"등록료불납","date":"20210303"}},{"id":"synthetic_P08","kind":"patent","applicationNumber":"1020199900008","applicationDate":"20191004","registrationNumber":"1099900080000","registrationDate":"20210830","expirationDate":"20391004","title":"synthetic_객체 추적을 위한 영상 처리 장치","abstract":"카메라 영상에서 검출된 객체를 프레임 사이에 추적하는 영상 처리 장치로서 신경망 특징을 이용해 객체를 다시 식별한다.","ipc":["G06T 7/246","G06V 10/82"],"cpc":["G06T 7/246"],"claims":["카메라 영상에서 객체를 검출하는 검출부와, 신경망 특징으로 프레임 사이의 객체를 추적하는 추적부를 포함하는 영상 처리 장치."],"applicants":["120999900001","220999900003"]},{"id":"synthetic_P09","kind":"patent","applicationNumber":"1020189900009","applicationDate":"20180918","registrationNumber":"1099900090000","registrationDate":"20200722","expirationDate":"20380918","title":"synthetic_이차전지 전해액 첨가제 및 이를 포함하는 이차전지","abstract":"고온에서 전해액 분해를 억제하는 첨가제를 포함하여 이차전지의 수명을 늘린다.","ipc":["H01M 10/0567","H01M 10/052"],"cpc":["H01M 10/0567"],"claims":["리튬염, 유기용매 및 고온 분해 억제 첨가제를 포함하는 이차전지용 전해액."],"applicants":["120999900001"],"pledges":[{"date":"20240611","pledgee":"120999900004","documentName":"근질권설정등록","cause":"근질권설정계약"}]},{"id":"synthetic_P10","kind":"patent","applicationNumber":"1020189900010","applicationDate":"20181120","registrationNumber":"1099900100000","registrationDate":"20201015","expirationDate":"20381120","title":"synthetic_이차전지 분리막 코팅 조성물","abstract":"세라믹 입자를 포함하는 코팅 조성물로 분리막의 열수축을 줄여 이차전지 안전성을 높인다.","ipc":["H01M 50/449","H01M 50/403"],"cpc":["H01M 50/449"],"claims":["세라믹 입자와 바인더를 포함하는 이차전지 분리막 코팅 조성물."],"applicants":["120999900001"],"pledges":[{"date":"20210405","pledgee":"120999900004","documentName":"질권설정등록","cause":"질권설정계약","released":"20230512"}]},{"id":"synthetic_P11","kind":"patent","applicationNumber":"1020199900011","applicationDate":"20190527","registrationNumber":"1099900110000","registrationDate":"20210407","expirationDate":"20390527","title":"synthetic_합성곱 신경망 기반 영상 객체 인식 방법","abstract":"합성곱 신경망으로 카메라 영상의 객체를 인식하고 분류하는 방법이다.","ipc":["G06N 3/08","G06V 10/82"],"cpc":["G06V 10/82"],"claims":["카메라 영상을 합성곱 신경망에 입력하여 객체를 인식하고 분류하는 단계를 포함하는 영상 객체 인식 방법."],"applicants":["120999900002"]},{"id":"synthetic_P12","kind":"patent","applicationNumber":"1020209900012","applicationDate":"20200303","registrationNumber":"1099900120000","registrationDate":"20220110","expirationDate":"20400303","title":"synthetic_영상 압축 장치","abstract":"영상 신호를 블록 단위로 변환하여 압축하는 장치이다.","ipc":["H04N 19/60"],"cpc":["H04N 19/60"],"claims":["영상 신호를 블록 단위로 변환하는 변환부를 포함하는 영상 압축 장치."],"applicants":["120999900011"]},{"id":"synthetic_P14","kind":"patent","applicationNumber":"1020189900014","applicationDate":"20180611","registrationNumber":"1099900140000","registrationDate":"20200114","expirationDate":"20380611","title":"synthetic_영상 객체 검출 신경망의 경량화 장치","abstract":"영상에서 객체를 검출하는 신경망의 합성곱 필터를 가지치기하여 연산량을 줄이면서 객체 인식 정확도를 유지한다.","ipc":["G06V 10/82","G06N 3/082"],"cpc":["G06V 10/82"],"claims":["영상에서 객체를 검출하는 신경망의 합성곱 필터 중 중요도가 낮은 필터를 제거하는 가지치기부와, 가지치기한 신경망으로 객체를 인식하는 인식부를 포함하는 경량화 장치."],"applicants":["120999900002"],"transfers":[{"date":"20220110","to":["120999900001"],"cause":"양도"}]},{"id":"synthetic_P13","kind":"patent","applicationNumber":"1020249900013","applicationDate":"20240115","title":"synthetic_경량 신경망을 이용한 엣지 영상 인식 장치","abstract":"연산 자원이 제한된 엣지 기기에서 경량 신경망으로 카메라 영상의 객체를 인식한다.","ipc":["G06V 10/82","G06N 3/0495"],"cpc":["G06N 3/0495"],"claims":["경량 신경망으로 카메라 영상의 객체를 인식하는 엣지 영상 인식 장치."],"applicants":["120999900001"],"openDate":"20250718","status":"공개"},{"id":"synthetic_U01","kind":"utility","applicationNumber":"2020199900001","applicationDate":"20190205","registrationNumber":"2099900010000","registrationDate":"20190820","expirationDate":"20290205","title":"synthetic_카메라 모듈 고정용 브래킷","abstract":"영상 감시 카메라 모듈을 벽면에 고정하는 각도 조절 브래킷이다.","ipc":["F16M 13/02","G03B 17/56"],"cpc":["F16M 13/02"],"claims":["벽면 고정판과, 카메라 모듈을 지지하는 각도 조절부를 포함하는 카메라 모듈 고정용 브래킷."],"applicants":["120999900001"]},{"id":"synthetic_T01","kind":"trademark","applicationNumber":"4020199900001","applicationDate":"20190110","registrationNumber":"4099900010000","registrationDate":"20200305","expirationDate":"20300305","title":"synthetic_GASANGVISION","tmClass":["09"],"goods":[{"cls":"09","sim":"G390802","name":"영상인식용 컴퓨터 소프트웨어"},{"cls":"09","sim":"G0901","name":"감시카메라"}],"applicants":["120999900001"]},{"id":"synthetic_T02","kind":"trademark","applicationNumber":"4020209900002","applicationDate":"20200620","registrationNumber":"4099900020000","registrationDate":"20210812","expirationDate":"20310812","title":"synthetic_GASANG AI","tmClass":["09","42"],"goods":[{"cls":"09","sim":"G390802","name":"인공지능 영상분석 소프트웨어"},{"cls":"42","sim":"S123301","name":"컴퓨터 소프트웨어 설계업"}],"applicants":["120999900001"]},{"id":"synthetic_T03","kind":"trademark","applicationNumber":"4020189900003","applicationDate":"20180402","registrationNumber":"4099900030000","registrationDate":"20190510","expirationDate":"20290510","title":"synthetic_가상배터리","tmClass":["09"],"goods":[{"cls":"09","sim":"G390601","name":"축전지"}],"applicants":["120999900001"]},{"id":"synthetic_D01","kind":"design","applicationNumber":"3020199900001","applicationDate":"20190311","registrationNumber":"3099900010000","registrationDate":"20191120","expirationDate":"20390311","title":"synthetic_감시카메라","articleName":"synthetic_감시카메라","designClass":"H415","applicants":["120999900001"]},{"id":"synthetic_D02","kind":"design","applicationNumber":"3020209900002","applicationDate":"20200915","registrationNumber":"3099900020000","registrationDate":"20210420","expirationDate":"20400915","title":"synthetic_카메라 브래킷","articleName":"synthetic_카메라 브래킷","designClass":"M325","applicants":["120999900001"]}],"scenarios":{"default_submission":["10-9990001","1099900020000","10-2017-9900006","10-9990005","1099900070000","10-9990008","10-9990009","10-9990010","10-9990011","10-9990012","10-2024-9900013","10-9999999","20-9990001","40-9990001","30-9990001","10-9990001","1.0999E+12"]}}</script>
 <script id="ipv-core" nonce="__IPV_NONCE__">
 (function (root) {
 'use strict';
@@ -684,6 +692,7 @@ K.parseRegInfo = function (doc) {
     registrationDate: r.registrationDate || '', applicationDate: r.applicationDate || '',
     expirationDate: r.expirationDate || '', terminationCauseName: r.terminationCauseName || '',
     terminationDate: r.terminationDate || '', classCode: r.classCode || '', title: r.titleOfInvention || '',
+    originalApplicationNumber: r.originalApplicationNumber || '', // 분할·변경 출원의 원출원번호(실측, 보통 빈 값)
     lastHolders, pledges, transfers, ranks, holdersA, holdersB,
   };
 };
@@ -835,7 +844,7 @@ M.regInfo = function (data, reg) {
   const info = '<registrationRightInfo>' + e('registrationNumber', r.registrationNumber) + e('regReferenceNumber') + e('registrationDate', r.registrationDate)
     + e('assessmentDate') + e('expirationDate', r.expirationDate || '') + e('terminationCauseName', term.cause || '') + e('terminationDate', term.date || '')
     + e('applicationNumber', r.applicationNumber) + e('appReferenceNumber') + e('applicationDate', r.applicationDate) + e('publicationNumber')
-    + e('publicationDate') + e('classCode', (r.ipc && r.ipc.length) ? r.ipc[0] : '') + e('titleOfInvention', (r.kind === 'patent' || r.kind === 'utility') ? r.title : '')
+    + e('publicationDate') + e('originalApplicationNumber', r.originalApplicationNumber || '') + e('classCode', (r.ipc && r.ipc.length) ? r.ipc[0] : '') + e('titleOfInvention', (r.kind === 'patent' || r.kind === 'utility') ? r.title : '')
     + e('titleOfInventionEng') + e('claimCount', (r.claims || []).length) + '</registrationRightInfo>';
   let ha = '', hb = '', rk = '';
   M.ranksOf(r).forEach((k) => {
@@ -1189,6 +1198,49 @@ E.aggregateHolders = function (lookups) {
   return list;
 };
 
+/**
+ * 양수 권리의 원출원인(이전 권리자) 특허고객번호.
+ * 고객번호 검색은 출원인 기준이라 다른 사람에게서 양수받은 권리는 대표 권리자 번호로 검색되지 않는다. 그래서 제출한 양수 권리
+ * (대표 권리자 보유 + 권리 이전 기록)의 출원인 고객번호(특허·실용신안 서지의 applicantInfo/code, 실측)로도 후보를 찾을 수 있게 한다.
+ * 찾은 후보도 권리별 등록사항으로 현재 권리자를 확인하므로 대표 권리자가 보유한 것만 미제출로 집계된다(고객번호 검색만 사용, 등록권자명 검색 미사용).
+ * 호출: 제출 양수 권리 1건당 서지 1회(6단계 유사도에서 재사용). 반환: [{ number, names[], regNos[] }] (근거 권리 많은 순)
+ */
+E.EXPAND_AUTO_MAX = 100; // 원출원인의 등록 권리(선택한 종류 합계)가 이 건수 이하이면 자동 선택(화면에서 바꿀 수 있음)
+E.priorApplicantCustomers = async function (s, lookups, repCusts, opts) {
+  const rep = new Set(repCusts || []);
+  const seen = new Set(), targets = [];
+  (lookups || []).forEach((l) => {
+    if (!l || l.__error || !l.ok || !l.reg || !l.reg.found || !l.appNo || !l.regNo) return;
+    if (!(l.kind === 'patent' || l.kind === 'utility')) return;
+    if (!l.reg.transfers.length || !E.isHeldBy(l.reg, rep) || seen.has(l.regNo)) return;
+    seen.add(l.regNo); targets.push(l);
+  });
+  const map = new Map();
+  const res = await U.pool(targets, s.concurrency, async (l) => {
+    const r = await s.call('patent.biblio', { applicationNumber: l.appNo });
+    if (!r.ok) return { ok: false, error: r };
+    K.parsePatentBiblio(r.doc).applicants.forEach((a) => {
+      if (!/^\d{12}$/.test(a.code || '') || rep.has(a.code)) return;
+      if (!map.has(a.code)) map.set(a.code, { number: a.code, names: new Set(), regNos: [] });
+      const m = map.get(a.code);
+      if (a.name) m.names.add(a.name);
+      if (!m.regNos.includes(l.regNo)) m.regNos.push(l.regNo);
+    });
+    return { ok: true };
+  }, { signal: s.abort.signal, onProgress: opts && opts.onProgress });
+  const list = Array.from(map.values()).map((m) => Object.assign(m, { names: Array.from(m.names) }))
+    .sort((a, b) => b.regNos.length - a.regNos.length || (a.number < b.number ? -1 : 1));
+  list.checked = targets.length; list.failed = res.filter((x) => !x || !x.ok).length;
+  return list;
+};
+/** 입력한 의뢰 기업명이 권리자 명칭과 같은지(법인 표기·공백 무시). 입력이 없으면 null */
+E.nameNorm = (n) => U.str(n).replace(/\s|\(주\)|주식회사|㈜|\(유\)|유한회사|\(사\)|사단법인|\(재\)|재단법인/g, '').toLowerCase();
+E.nameMatches = function (expected, names) {
+  const e = E.nameNorm(expected);
+  if (!e) return null;
+  return (names || []).some((n) => { const x = E.nameNorm(n); return x.length >= 2 && (x === e || x.includes(e) || e.includes(x)); });
+};
+
 /** 고객번호 × 권리 종류 후보 검색. firstPageOnly면 1쪽만(전체 건수 파악용) */
 E.SEARCH_KINDS = ['patent', 'utility', 'trademark', 'design'];
 E.searchCandidates = async function (s, custs, kinds, opts) {
@@ -1221,16 +1273,17 @@ E.searchCandidates = async function (s, custs, kinds, opts) {
   return out;
 };
 /** 검색 전체 건수로 남은 호출 수 추정 */
-E.estimate = function (s, firstPass, rows) {
+E.estimate = function (s, firstPass, rows, custs) {
   rows = rows || 500;
   let searchCalls = 0, verifyCalls = 0, candidates = 0;
-  Object.values(firstPass.byKey).forEach((rec) => {
+  const only = custs ? new Set(custs) : null;
+  Object.values(firstPass.byKey).filter((rec) => !only || only.has(rec.cust)).forEach((rec) => {
     const total = rec.total || 0;
     candidates += total;
     searchCalls += Math.max(0, Math.ceil(total / rows) - 1);
   });
   // 1쪽 후보 중 이미 조회한 등록번호는 다시 부르지 않는다(전체 건수 기준 추정은 상한).
-  const cachedNow = firstPass.items.filter((it) => s.isCached('reg.info', { registrationNumber: it.registrationNumber })).length;
+  const cachedNow = firstPass.items.filter((it) => (!only || only.has(it.searchCust)) && s.isCached('reg.info', { registrationNumber: it.registrationNumber })).length;
   verifyCalls = Math.max(0, candidates - cachedNow);
   return { candidates, searchCalls, verifyCalls, total: searchCalls + verifyCalls, seconds: Math.ceil((searchCalls + verifyCalls) / 50) };
 };
@@ -1262,7 +1315,7 @@ E.pledgeInfo = function (reg) {
  * 반환: { rows(제출 권리), unsubmitted(미제출 보유), held(B: 전체 유효 보유), transferredOut, notValid, verifyFailed, scopeExcluded, summary }
  */
 E.compare = function (input) {
-  const custSet = new Set(input.custs);
+  const custSet = new Set(input.custs); // 대표 권리자 번호(보유 판단 기준). 원출원인 번호는 검색에만 쓰고 여기 넣지 않는다.
   const kinds = new Set(input.kinds || E.SEARCH_KINDS);
   const soleOnly = !!input.soleOnly;
   const norm = (n) => U.str(n).replace(/\s|\(주\)|주식회사|㈜/g, '');
@@ -1322,7 +1375,7 @@ E.compare = function (input) {
     const reg = l.reg;
     row.registrationDate = reg.registrationDate; row.applicationDate = reg.applicationDate || row.applicationDate; row.expirationDate = reg.expirationDate;
     row.holders = reg.lastHolders.map((h) => ({ number: h.number, name: h.name }));
-    row.pledges = reg.pledges; row.pledgeInfo = E.pledgeInfo(reg); row.transfers = reg.transfers;
+    row.pledges = reg.pledges; row.pledgeInfo = E.pledgeInfo(reg); row.transfers = reg.transfers; row.origApp = reg.originalApplicationNumber || '';
     const held = E.isHeldBy(reg, custSet);
     row.coOwned = reg.lastHolders.length > 1;
     if (row.coOwned) row.flags.push(E.FLAG.CO_OWNED);
@@ -1358,15 +1411,20 @@ E.compare = function (input) {
     if (v.state.state !== 'valid') { notValid.push({ item: it, state: v.state }); return; }
     const coOwned = v.reg.lastHolders.length > 1;
     const pledgeInfo = E.pledgeInfo(v.reg);
+    const viaPrior = !!(it.searchCust && !custSet.has(it.searchCust));
     const flags = [];
     if (coOwned) flags.push(E.FLAG.CO_OWNED);
     if (pledgeInfo.code === 'active') flags.push(E.FLAG.PLEDGE);
     if (pledgeInfo.code === 'released') flags.push(E.FLAG.PLEDGE_RELEASED);
+    if (v.reg.transfers.length) flags.push(E.FLAG.TRANSFERRED_IN);
     const rec = base({
       source: 'candidate', category: E.CAT.UNSUBMITTED, kind: it.kind, kindLabel: N.KIND_LABEL[it.kind], regNo: it.registrationNumber, appNo: it.applicationNumber || v.reg.applicationNumber,
       title: it.title || v.reg.title, item: it, holders: v.reg.lastHolders.map((h) => ({ number: h.number, name: h.name })), flags, coOwned, pledgeInfo, pledges: v.reg.pledges,
       registrationDate: v.reg.registrationDate, applicationDate: it.applicationDate || v.reg.applicationDate, expirationDate: v.reg.expirationDate, stateLabel: v.state.label, transfers: v.reg.transfers, held: true,
-      reason: '대표 권리자가 현재 보유한 유효 등록 권리이나 제출 목록에 없습니다(의뢰인이 평가 대상을 선별했을 수 있음).',
+      origApp: v.reg.originalApplicationNumber || '',
+      reason: '대표 권리자가 현재 보유한 유효 등록 권리이나 제출 목록에 없습니다(의뢰인이 평가 대상을 선별했을 수 있음).'
+        + (viaPrior ? ` 양수 권리의 원출원인 고객번호(${it.searchCust}) 검색으로 찾았습니다.` : ''),
+      viaPrior,
     });
     if (soleOnly && coOwned) { rec.category = E.CAT.SCOPE; rec.reason = "'단독소유만' 조건에 따라 제외한 공동소유 권리입니다."; scopeExcluded.push(rec); return; }
     unsubmitted.push(rec);
@@ -1388,6 +1446,12 @@ E.compare = function (input) {
   if (counts.FAILED) incompleteReasons.push(`제출 권리 ${counts.FAILED}건 조회 실패`);
   const complete = incompleteReasons.length === 0;
   rows.sort((a, b) => E.CAT_ORDER.indexOf(a.category.code) - E.CAT_ORDER.indexOf(b.category.code));
+  // 의뢰 기업명(선택 입력)과 확정한 대표 권리자 명칭 비교: 권리 이전·명칭 변경 등을 사람이 확인하도록 경고만 한다(분류는 바꾸지 않음)
+  const warnings = [];
+  const nameMatch = E.nameMatches(input.expectedName, input.repNames);
+  if (nameMatch === false) {
+    warnings.push({ code: 'EXPECTED_NAME_MISMATCH', message: `확정한 대표 권리자(${(input.repNames || []).join(' / ') || '명칭 확인 불가'})가 입력한 의뢰 기업명(${input.expectedName})과 다릅니다. 권리가 다른 곳으로 이전됐거나 명칭이 바뀌었을 수 있으니 확인하세요.` });
+  }
   return {
     rows, unsubmitted, held, transferredOut, verifyFailed, notValid, scopeExcluded,
     summary: {
@@ -1395,7 +1459,8 @@ E.compare = function (input) {
       okSubmitted: okRows.length, heldTotal: held.length, suspect: E.SUSPECT.reduce((n, k) => n + counts[k], 0),
       coOwned: held.filter((r) => r.coOwned).length + rows.filter((r) => r.coOwned && r.category.code !== 'OK').length,
       pledged: rows.concat(unsubmitted).filter((r) => r.pledgeInfo.code === 'active').length,
-      complete, incompleteReasons,
+      complete, incompleteReasons, warnings, expectedName: U.str(input.expectedName).trim(), nameMatch,
+      viaPrior: unsubmitted.filter((r) => r.viaPrior).length,
       // 제출 비율 = 조회 범위 내 정상 제출 / 전체 유효 보유. 불완전하거나 분모 0이면 산출하지 않음(지시서 §12.5)
       coverage: complete && held.length ? U.pct(okRows.length, held.length) : null,
       verifyFailed: verifyFailed.length, transferredOut: transferredOut.length, failed: counts.FAILED,
@@ -1603,10 +1668,14 @@ R.rightRow = (r, i) => [
   R.d(r.applicationDate), R.d(r.registrationDate), R.d(r.expirationDate), r.stateLabel || '', r.coOwned == null ? '확인 불가' : R.yesNo(r.coOwned),
   r.pledgeInfo ? r.pledgeInfo.label : '확인 불가', r.source === 'submitted' ? '제출' : '미제출', r.category.label, (r.flags || []).join(', '), r.reason || '',
 ];
-R.REC_COLS = [{ h: '추천 순위', w: 8 }, { h: '종류', w: 8 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 36, wrap: true }, { h: '유사도 점수', w: 9 }, { h: '추천 등급', w: 11 },
+R.REC_COLS = [{ h: '추천 순위', w: 8 }, { h: '종류', w: 8 }, { h: '등록번호', w: 13 }, { h: '권리 명칭', w: 36, wrap: true }, { h: '추천 점수', w: 9 }, { h: '추천 등급', w: 11 },
+  { h: '유사도(계수 적용 전)', w: 10 }, { h: '잔존 존속기간(년)', w: 10 }, { h: '잔존기간 계수', w: 9 }, { h: '수집 경로', w: 16, wrap: true },
   { h: '가장 유사한 제출 권리', w: 30, wrap: true }, { h: '평균 유사도', w: 9 }, { h: '상위 3개 제출 권리', w: 40, wrap: true }, { h: '일치 분류', w: 22, wrap: true }, { h: '공통 키워드', w: 26, wrap: true },
   { h: '항목별 유사도', w: 34, wrap: true }, { h: '데이터 충족률(%)', w: 10 }, { h: '추천 사유', w: 50, wrap: true }];
 R.recRow = (x, i) => [x.rank || '', x.kindLabel, R.reg(x.regNo), x.title, x.score == null ? '분석 불가' : x.score, x.grade ? x.grade.label : '',
+  x.similarity == null ? '' : x.similarity, x.remain && x.remain.years != null ? x.remain.years : '확인 불가',
+  x.remain && x.remain.renewable ? '해당 없음(상표 갱신 가능)' : x.remainApplied ? x.remain.factor : x.remain && x.remain.years != null ? 1 : '',
+  x.viaPrior ? '원출원인 고객번호 검색' : '대표 권리자 고객번호 검색',
   x.best ? `${R.reg(x.best.regNo)} ${x.best.title}` : '', x.avg == null ? '' : x.avg, (x.top3 || []).map((t) => `${R.reg(t.regNo)}(${t.score})`).join(', '),
   (x.commonClasses || []).join(', '), (x.keywords || []).join(', '), x.partsText || '', x.coverage == null ? '' : x.coverage, (x.reasons || []).join(' ')];
 /** 선택한 추가 평가 검토 대상만 담은 별도 파일(시트 1개) */
@@ -1623,8 +1692,8 @@ R.buildSelectedSheets = function (ctx) {
     notes: [
       `대표 권리자: ${(meta.repNames || []).join(' / ')} (${(meta.custs || []).join(', ')})`,
       '사용자가 추가 평가 검토 대상으로 선택한 미제출 보유 권리입니다.',
-      st ? `가중치: IPC·CPC ${st.weights.cls}%, 명칭 ${st.weights.title}%, 요약 ${st.weights.abstract}%, 청구항 ${st.weights.claims}% / 임계값: 우선 검토 ${st.thresholds.high}점, 추가 검토 ${st.thresholds.mid}점, 참고 ${st.thresholds.low}점` : '',
-      '유사도 점수와 추천 임계값은 초기 설정값으로 실제 가치평가 데이터로 검증된 기준이 아니며, 경제적 가치·권리범위·침해·담보 적격성을 뜻하지 않습니다.',
+      st ? `가중치: IPC·CPC ${st.weights.cls}%, 명칭 ${st.weights.title}%, 요약 ${st.weights.abstract}%, 청구항 ${st.weights.claims}% / 임계값: 우선 검토 ${st.thresholds.high}점, 추가 검토 ${st.thresholds.mid}점, 참고 ${st.thresholds.low}점 / 잔존 존속기간 반영 ${st.remain === false ? '안 함' : '함'}` : '',
+      '추천 점수와 임계값은 확정된 평가 대상 목록(5개사 55건) 홀드아웃 평가로 조정한 값이나 표본이 작아 계속 검증이 필요하며, 경제적 가치·권리범위·침해·담보 적격성을 뜻하지 않습니다.',
     ].filter(Boolean),
   }];
 };
@@ -1651,11 +1720,14 @@ R.buildSheets = function (ctx) {
     ['실행 모드', test ? '테스트 데이터(가상)' : '실제 조회(KIPRIS Plus)'],
     ['데이터 기준일', '확인 불가(KIPRIS Plus 응답에 기준일 미제공. 공식 안내상 등록사항은 주 단위, 공보는 일 단위 갱신)'],
     ['확정 권리자 명칭', (meta.repNames || []).join(' / ')],
+    ['의뢰 기업명(입력)', sm.expectedName ? sm.expectedName + (sm.nameMatch === false ? ' — 대표 권리자 명칭과 다름(확인 필요)' : ' — 대표 권리자 명칭과 일치') : '입력 안 함'],
     ['조회에 사용한 특허고객번호', (meta.custs || []).join(', ')],
+    ['후보 수집에 추가한 원출원인 고객번호', (meta.expandCusts || []).length ? meta.expandCusts.join(', ') + ` (양수 권리의 출원인, 이 경로로 찾은 미제출 보유 ${sm.viaPrior || 0}건)` : '없음'],
     ['권리 종류 선택 조건', kindsText],
     ['공동소유 포함 여부', meta.soleOnly ? '단독소유만' : '공동소유 포함'],
     ['유사도 분석 가중치', w],
     ['추천 임계값', th],
+    ['잔존 존속기간 반영', st.thresholds ? (st.remain === false ? '안 함(추천 점수 = 유사도)' : `함(잔존 ${IPV.sim.REMAIN.years}년 이상 1.0 ~ 0년 ${IPV.sim.REMAIN.floor})`) : '유사도 분석 미실행'],
     ['전체 조회 완료 여부', sm.complete ? '완료' : '미완료 — ' + sm.incompleteReasons.join('; ')],
     ['KIPRIS 호출 수(세션 누계)', meta.calls == null ? '' : meta.calls],
     ['', ''],
@@ -1669,10 +1741,10 @@ R.buildSheets = function (ctx) {
   const notes = [
     '이 결과는 KIPRIS Plus API 응답을 바탕으로 한 사전검증 자료이며 공식 등록원부 확인을 대체하지 않습니다.',
     '현재 권리자는 등록사항의 최종권리자 기준입니다. 공동소유 지분은 KIPRIS Plus에서 제공하지 않아 확인 불가입니다.',
-    '미제출 권리는 특허고객번호(출원인 기준) 검색으로 수집했으므로 양수받은 권리는 빠졌을 수 있습니다. 미제출 자체를 의뢰인의 과실로 보지 않습니다.',
+    '미제출 권리는 특허고객번호(출원인 기준) 검색으로 수집했습니다. 제출한 양수 권리의 원출원인 고객번호도 검색에 더했지만(선택한 경우), 제출하지 않은 출처에서 양수한 권리는 빠졌을 수 있습니다. 미제출 자체를 의뢰인의 과실로 보지 않습니다.',
     '대표 권리자 일치율은 단순한 권리자 일치 비율이며 통계적 확률이나 AI 신뢰도가 아닙니다.',
-    '유사도 점수와 추천 임계값은 초기 설정값으로 실제 가치평가 데이터로 검증된 기준이 아니며, 경제적 가치·권리범위·침해·담보 적격성을 뜻하지 않습니다.',
-  ];
+    '추천 점수와 임계값은 확정된 평가 대상 목록(5개사 55건) 홀드아웃 평가로 조정한 값이나 표본이 작아 계속 검증이 필요하며, 경제적 가치·권리범위·침해·담보 적격성을 뜻하지 않습니다.',
+  ].concat((sm.warnings || []).map((w) => '확인 필요: ' + w.message));
   const sheets = [];
   sheets.push(sheet('01_검증요약', [{ h: '항목', w: 34 }, { h: '값', w: 90, wrap: true }], kv, notes));
   const confirmed = new Set(meta.custs || []);
@@ -1714,7 +1786,19 @@ S.DEFAULT_WEIGHTS = { cls: 30, title: 20, abstract: 35, claims: 15 };
 S.PART_LABEL = { cls: 'IPC·CPC', title: '명칭', abstract: '요약', claims: '청구항', simCodes: '유사군', tmClass: '상품류', tmTitle: '상표 명칭', article: '물품명', dsClass: '디자인 분류' };
 S.TM_WEIGHTS = { simCodes: 50, tmClass: 30, tmTitle: 20 };
 S.DS_WEIGHTS = { article: 50, dsClass: 50 };
-S.DEFAULT_THRESHOLDS = { high: 80, mid: 60, low: 40 };
+/* 기본 임계값: 확정된 평가 대상 목록(5개사 55건) 홀드아웃 평가의 점수 분포로 정함(초기값 80/60/40에서 조정, TEST_REPORT §9). 표본이 작아 계속 검증이 필요하다. */
+S.DEFAULT_THRESHOLDS = { high: 55, mid: 45, low: 35 };
+/* 잔존 존속기간 반영(선택, 기본 켬): 추천 점수 = 유사도 × 계수. 잔존 12년 이상 1.0, 짧을수록 선형으로 낮아져 0년이면 0.6.
+   평가 대상에서 오래된(잔존기간이 짧은) 권리가 빠지는 경향을 반영한다(홀드아웃 평가: AUC 77 → 84, 대상 재현 유지·비대상 오탐 감소, TEST_REPORT §9).
+   유사도 자체는 바꾸지 않고 따로 보여 준다. 상표는 갱신 가능해 적용하지 않는다. */
+S.REMAIN = { years: 12, floor: 0.6 };
+S.remainFactor = function (exp, today) {
+  if (!/^\d{8}$/.test(U.str(exp)) || !/^\d{8}$/.test(U.str(today))) return { years: null, factor: 1 };
+  const d = (x) => Date.UTC(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6, 8));
+  const years = Math.max(0, (d(exp) - d(today)) / (365.25 * 86400000));
+  const factor = S.REMAIN.floor + (1 - S.REMAIN.floor) * Math.min(1, years / S.REMAIN.years);
+  return { years: Math.round(years * 10) / 10, factor: Math.round(factor * 1000) / 1000 };
+};
 S.MIN_COVERAGE = 50; // 데이터 충족률(가중치 기준) 50% 미만이면 분석 불가
 S.GRADES = {
   HIGH: { code: 'HIGH', label: '우선 검토' }, MID: { code: 'MID', label: '추가 검토' }, REF: { code: 'REF', label: '참고' },
@@ -1751,7 +1835,7 @@ S.vec = function (m, idf) {
   v.forEach((w, k) => v.set(k, w / norm));
   return v;
 };
-/** 텍스트 점수 보정: 문자 n-gram 코사인은 같은 뜻의 다른 표현에서도 0.3~0.6에 머물러 초기 임계값(80/60/40) 척도에 맞추려고 제곱근을 쓴다(순위 불변, 실제 평가 데이터로 검증되지 않은 보정). */
+/** 텍스트 점수 보정: 문자 n-gram 코사인은 같은 뜻의 다른 표현에서도 0.3~0.6에 머물러 점수 척도를 넓히려고 제곱근을 쓴다(순위 불변). 임계값은 이 보정 뒤의 점수 분포로 정했다(TEST_REPORT §9). */
 S.calib = (c) => (c == null ? null : Math.sqrt(Math.max(0, c)));
 S.cos = function (a, b) {
   if (!a || !b) return null;
@@ -1863,6 +1947,14 @@ S.pair = function (a, b, weights) {
 };
 S.sameGroup = (a, b) => (a === 'utility' ? 'patent' : a) === (b === 'utility' ? 'patent' : b);
 
+/** 분할·변경 출원 관계: a가 b의 분할(변경)출원, b가 a의 분할(변경)출원, 또는 같은 원출원에서 나온 출원 */
+S.familyLink = function (a, b) {
+  const ao = U.str(a.origApp), bo = U.str(b.origApp);
+  if (ao && ao === b.appNo) return '분할·변경 출원(이 권리가 제출 권리에서 나옴)';
+  if (bo && bo === a.appNo) return '분할·변경 출원(제출 권리가 이 권리에서 나옴)';
+  if (ao && ao === bo) return '같은 원출원에서 나온 분할·변경 출원';
+  return '';
+};
 /** 사용자 입력 가중치·임계값 검사. 반환 { ok, weights, thresholds, errors[], sum } */
 S.checkSettings = function (w, th) {
   const errors = [];
@@ -1888,12 +1980,14 @@ S.pendingCalls = (session, plan) => plan.calls.filter(([op, q]) => !session || !
 
 /**
  * 미제출 권리(candidates)별 제출 권리(submitted)와의 유사도 → 추천 목록
- * opts: { weights, thresholds, onProgress, signal }
+ * opts: { weights, thresholds, remain(잔존 존속기간 반영, 기본 true), today(YYYYMMDD), onProgress, signal }
  */
 S.recommend = async function (submitted, candidates, opts) {
   opts = opts || {};
   const weights = Object.assign({}, S.DEFAULT_WEIGHTS, opts.weights || {});
   const th = Object.assign({}, S.DEFAULT_THRESHOLDS, opts.thresholds || {});
+  const remainOn = opts.remain !== false;
+  const today = opts.today || U.today();
   const docs = S.prepare(submitted.concat(candidates));
   const subDocs = docs.slice(0, submitted.length), candDocs = docs.slice(submitted.length);
   const items = [];
@@ -1904,9 +1998,15 @@ S.recommend = async function (submitted, candidates, opts) {
     const scored = pairs.filter((p) => p.score != null).sort((p, q) => q.score - p.score);
     const best = scored[0] || null;
     const bestCov = best ? best.coverage : (pairs.length ? Math.max(...pairs.map((p) => p.coverage)) : 0);
+    const similarity = best ? best.score : null;
+    // 분할·변경 출원 관계(등록사항의 원출원번호, 추가 호출 없음): 같은 발명에서 나온 권리라 내용이 달라도 최소 '추가 검토'로 둔다.
+    const family = subDocs.filter((s) => S.sameGroup(s.r.kind, c.r.kind) && s.r.regNo !== c.r.regNo && S.familyLink(c.r, s.r)).map((s) => ({ regNo: s.r.regNo, title: s.r.title, how: S.familyLink(c.r, s.r) }));
+    // 상표는 존속기간 갱신이 가능해 잔존기간으로 감점하지 않는다(특허·실용신안·디자인만).
+    const remain = c.r.kind === 'trademark' ? Object.assign(S.remainFactor(c.r.exp, today), { factor: 1, renewable: true }) : S.remainFactor(c.r.exp, today);
     const item = {
       regNo: c.r.regNo, appNo: c.r.appNo, kind: c.r.kind, kindLabel: N.KIND_LABEL[c.r.kind], title: c.r.title,
-      score: best ? best.score : null, avg: scored.length ? Math.round((scored.reduce((n, p) => n + p.score, 0) / scored.length) * 10) / 10 : null,
+      similarity, remain, remainApplied: remainOn && similarity != null && remain.factor < 1,
+      score: similarity == null ? null : remainOn ? Math.round(similarity * remain.factor * 10) / 10 : similarity, avg: scored.length ? Math.round((scored.reduce((n, p) => n + p.score, 0) / scored.length) * 10) / 10 : null,
       best: best ? { regNo: best.s.r.regNo, title: best.s.r.title, score: best.score } : null,
       top3: scored.slice(0, 3).map((p) => ({ regNo: p.s.r.regNo, title: p.s.r.title, score: p.score })),
       commonClasses: best ? best.commonClasses.map((x) => `${x.code}(${x.level})`) : [],
@@ -1914,9 +2014,13 @@ S.recommend = async function (submitted, candidates, opts) {
       parts: best ? best.parts : null, partWeights: best ? best.weights : null, coverage: pairs.length ? bestCov : null,
       compared: pairs.length, multi: scored.filter((p) => p.score >= th.mid).length,
     };
+    item.family = family;
     item.grade = !pairs.length ? Object.assign({}, S.GRADES.NA, { label: '분석 불가(비교할 같은 종류 제출 권리 없음)' }) : S.grade(item.score, th);
+    if (family.length && ['REF', 'LOW', 'NA'].includes(item.grade.code) && pairs.length) { item.grade = Object.assign({}, S.GRADES.MID, { label: S.GRADES.MID.label + '(분할·변경 출원 관계)' }); item.familyFloor = true; }
     item.partsText = item.parts ? Object.entries(item.parts).map(([k, v]) => `${S.PART_LABEL[k]} ${v == null ? '자료 없음' : S.round(v)}`).join(', ') : '';
     item.reasons = S.reasons(item, best, th);
+    family.forEach((f) => item.reasons.unshift(`제출 권리 ${N.display('registration', f.regNo)}와 ${f.how} 관계(등록사항 원출원번호 기준).`));
+    if (item.remainApplied) item.reasons.push(`잔존 존속기간 약 ${remain.years}년이라 추천 점수에 계수 ${remain.factor}를 곱함(유사도 ${similarity}점 → ${item.score}점).`);
     items.push(item);
     if (opts.onProgress && (i % 50 === 0 || i === candDocs.length - 1)) { opts.onProgress(i + 1, candDocs.length); await U.sleep(0); }
   }
@@ -1924,12 +2028,13 @@ S.recommend = async function (submitted, candidates, opts) {
   items.forEach((x, i) => { x.rank = x.score == null ? '' : i + 1; });
   const byReg = Object.fromEntries(items.map((x) => [x.regNo, x]));
   return {
-    items, byReg, settings: { weights, thresholds: th },
+    items, byReg, settings: { weights, thresholds: th, remain: remainOn },
     aborted: !!(opts.signal && opts.signal.aborted),
     notes: [
       `가중치: IPC·CPC ${weights.cls}%, 명칭 ${weights.title}%, 요약 ${weights.abstract}%, 청구항 ${weights.claims}% (자료 없는 항목은 제외하고 재정규화). 데이터 충족률 ${S.MIN_COVERAGE}% 미만은 분석 불가.`,
-      `추천 등급: 우선 검토 ${th.high}점 이상, 추가 검토 ${th.mid}점 이상, 참고 ${th.low}점 이상, 그 미만 낮은 연관성. 초기 설정값이며 실제 가치평가 데이터로 검증된 기준이 아닙니다.`,
-      '유사도는 문자 n-gram(2·3글자) TF-IDF 코사인 유사도(제곱근 보정)와 기술분류 계층 일치도로 계산한 값이며, 경제적 가치·권리범위 중복·침해·담보 적격성을 뜻하지 않습니다. 보정 방식과 임계값은 실제 가치평가 데이터로 검증되지 않았습니다.',
+      `추천 등급: 우선 검토 ${th.high}점 이상, 추가 검토 ${th.mid}점 이상, 참고 ${th.low}점 이상, 그 미만 낮은 연관성. 기본값은 확정된 평가 대상 목록(5개사 55건)으로 한 홀드아웃 평가에서 정했으며 표본이 작아 계속 검증이 필요합니다.`,
+      remainOn ? `추천 점수 = 유사도 × 잔존 존속기간 계수(잔존 ${S.REMAIN.years}년 이상 1.0, 짧을수록 낮아져 0년이면 ${S.REMAIN.floor}, 특허·실용신안·디자인만. 상표는 갱신 가능해 적용하지 않음). 등급과 순위는 추천 점수 기준이며, 계수를 적용하지 않은 유사도는 따로 표시합니다.` : '잔존 존속기간 반영을 껐습니다(추천 점수 = 유사도).',
+      '유사도는 문자 n-gram(2·3글자) TF-IDF 코사인 유사도(제곱근 보정)와 기술분류 계층 일치도로 계산한 값이며, 경제적 가치·권리범위 중복·침해·담보 적격성을 뜻하지 않습니다.',
       '상표(유사군·상품류·명칭)와 디자인(물품명·분류)은 기초 연관성만 산출하며 서로 다른 권리 종류끼리는 비교하지 않습니다.',
     ],
   };
@@ -1977,7 +2082,7 @@ S.collect = async function (session, plan, opts) {
   const get = (op, app) => { const r = fetched[op + ':' + app]; return r && r.ok ? r : null; };
   const toDoc = (row, isCand) => {
     const it = row.item || {};
-    const d = { regNo: row.regNo, appNo: row.appNo, kind: row.kind, title: row.title || it.title || '', ipc: [], cpc: [], abstract: '', claims: [], tmClass: it.tmClass || [], simCodes: [], goodsNames: [], articleName: it.articleName || '', designClass: it.designClass || '' };
+    const d = { regNo: row.regNo, appNo: row.appNo, kind: row.kind, exp: row.expirationDate || '', origApp: row.origApp || '', title: row.title || it.title || '', ipc: [], cpc: [], abstract: '', claims: [], tmClass: it.tmClass || [], simCodes: [], goodsNames: [], articleName: it.articleName || '', designClass: it.designClass || '' };
     if (row.kind === 'patent' || row.kind === 'utility') {
       if (isCand) { d.ipc = it.ipc || []; d.abstract = it.abstract || ''; }
       const b = !isCand && get('patent.biblio', row.appNo);
@@ -2252,7 +2357,7 @@ function copyBtn(text) {
 
 /* ---------------- 3단계: 제출 권리 조회 ---------------- */
 function resetAfterInput() {
-  state.session = null; state.lookups = null; state.holders = null; state.custs = null; state.first = null; state.result = null;
+  state.session = null; state.lookups = null; state.holders = null; state.custs = null; state.first = null; state.result = null; state.prior = null;
   ['holder-box', 'count-box', 'result-box'].forEach((id) => $(id).classList.add('hidden'));
   $('result-empty').classList.remove('hidden');
   ['sec-collect', 'sec-result', 'sec-extra'].forEach((id) => enable(id, false));
@@ -2323,7 +2428,11 @@ function renderHolders(list) {
   const notes = [`등록사항을 확인한 제출 권리 ${list.found}건 기준. 일치율은 단순한 권리자 일치 비율이며 통계적 확률이나 AI 신뢰도가 아닙니다.`];
   if (list.tie) notes.push('대표 권리자 후보가 동률입니다. 직접 선택하세요.');
   if (list.found === 1) notes.push('현재 권리자를 확인한 제출 권리가 1건뿐입니다. 대표 권리자 판단에 유의하세요.');
-  showMsg('lookup-msg', list.tie || list.found === 1 ? 'warn' : $('lookup-msg').classList.contains('bad') ? 'bad' : 'ok', $('lookup-msg').textContent + '\n' + notes.join('\n'));
+  const expected = $('expected-name').value.trim();
+  const topNames = list.filter((a) => a.candidate).flatMap((a) => a.names);
+  const nameMismatch = E.nameMatches(expected, topNames) === false;
+  if (nameMismatch) notes.push(`대표 권리자 후보(${topNames.join(' / ')})가 입력한 의뢰 기업명(${expected})과 다릅니다. 권리가 다른 곳으로 이전됐거나 명칭이 바뀌었을 수 있으니 확인하고 선택하세요.`);
+  showMsg('lookup-msg', list.tie || list.found === 1 || nameMismatch ? 'warn' : $('lookup-msg').classList.contains('bad') ? 'bad' : 'ok', $('lookup-msg').textContent + '\n' + notes.join('\n'));
 }
 $('btn-confirm-holder').addEventListener('click', () => {
   const custs = Array.from(document.querySelectorAll('.holder-chk')).filter((c) => c.checked && c.value).map((c) => c.value);
@@ -2343,6 +2452,18 @@ const selectedKinds = () => kindChks().filter((c) => c.checked).map((c) => c.val
 const soleOnly = () => document.querySelector('input[name="co-own"]:checked').value === 'sole';
 $('kind-all').addEventListener('change', (ev) => { kindChks().forEach((c) => { c.checked = ev.target.checked; }); $('count-box').classList.add('hidden'); });
 kindChks().forEach((c) => c.addEventListener('change', () => { $('kind-all').checked = kindChks().every((x) => x.checked); $('count-box').classList.add('hidden'); }));
+/** 후보 검색에 쓸 고객번호: 대표 권리자 + 선택한 원출원인 */
+function expandChecked() { return Array.from(document.querySelectorAll('.expand-chk')).filter((c) => c.checked).map((c) => c.value); }
+function searchCusts() { return U.uniq((state.custs || []).concat(expandChecked())); }
+function renderEstimate() {
+  const s = state.session, first = state.first;
+  if (!first) return;
+  const est = state.estimate = E.estimate(s, first, 500, searchCusts());
+  const mins = Math.max(1, Math.ceil(est.seconds / 60));
+  const ex = expandChecked().length;
+  $('estimate-msg').textContent = `후보 ${est.candidates}건${ex ? `(원출원인 ${ex}곳 포함)` : ''}. 남은 예상 호출: 검색 ${est.searchCalls}회 + 현재 권리자 확인 최대 ${est.verifyCalls}회 = 약 ${est.total}회 (초당 50회 기준 약 ${est.seconds < 60 ? est.seconds + '초' : mins + '분'}).`
+    + (first.errors.length ? ` 검색 실패 ${first.errors.length}건은 결과에서 '미검증'으로 남습니다.` : '') + ' 진행 중 언제든 취소할 수 있습니다.';
+}
 $('btn-count').addEventListener('click', async () => {
   const kinds = selectedKinds();
   if (!kinds.length) { showMsg('collect-msg', 'warn', '대상 권리를 하나 이상 선택하세요.'); return; }
@@ -2350,21 +2471,34 @@ $('btn-count').addEventListener('click', async () => {
   s.newJob();
   const pg = progress('count-progress');
   pg.onCancel(() => s.cancel());
-  const n = state.custs.length * kinds.length;
-  pg.start(n, `후보 건수 확인 중(검색 ${n}회)...`);
+  pg.start(1, '양수 권리의 원출원인 확인 중...');
   $('btn-count').disabled = true;
   try {
-    const first = await E.searchCandidates(s, state.custs, kinds, { firstPageOnly: true, onProgress: (d, t) => pg.set(d, t) });
+    // 제출한 양수 권리(특허·실용신안)의 원출원인 고객번호(서지 1회/건, 6단계에서 재사용)
+    const prior = state.prior = await E.priorApplicantCustomers(s, state.lookups, state.custs, { onProgress: (d, t) => pg.set(d, t, `원출원인 확인 ${d} / ${t}`) });
+    const custs = state.custs.concat(prior.map((p) => p.number));
+    const n = custs.length * kinds.length;
+    pg.start(n, `후보 건수 확인 중(검색 ${n}회)...`);
+    const first = await E.searchCandidates(s, custs, kinds, { firstPageOnly: true, onProgress: (d, t) => pg.set(d, t) });
     state.first = first; state.kinds = kinds;
-    const est = state.estimate = E.estimate(s, first);
-    const rows = Object.values(first.byKey).map((r) => h('tr', {},
-      h('td', { class: 'num' }, r.cust), h('td', {}, IPV.num.KIND_LABEL[r.kind]),
+    const totalOf = (c) => kinds.reduce((m, k) => m + ((first.byKey[c + ':' + k] || {}).total || 0), 0);
+    const rows = Object.values(first.byKey).filter((r) => state.custs.includes(r.cust)).map((r) => h('tr', {},
+      h('td', {}, '대표 권리자'), h('td', { class: 'num' }, r.cust), h('td', {}, IPV.num.KIND_LABEL[r.kind]),
       h('td', {}, r.error ? '조회 실패' : (r.total == null ? '확인 불가' : String(r.total))),
       h('td', { class: 'small' }, r.error ? `${r.error.message} [${r.error.errorCode}]` : '')));
-    $('count-table').replaceChildren(table(['특허고객번호', '권리 종류', '등록 상태 후보(출원인 기준)', '비고'], rows));
-    const mins = Math.max(1, Math.ceil(est.seconds / 60));
-    $('estimate-msg').textContent = `후보 ${est.candidates}건. 남은 예상 호출: 검색 ${est.searchCalls}회 + 현재 권리자 확인 최대 ${est.verifyCalls}회 = 약 ${est.total}회 (초당 50회 기준 약 ${est.seconds < 60 ? est.seconds + '초' : mins + '분'}).`
-      + (first.errors.length ? ` 검색 실패 ${first.errors.length}건은 결과에서 '미검증'으로 남습니다.` : '') + ' 진행 중 언제든 취소할 수 있습니다.';
+    prior.forEach((p) => {
+      const tot = totalOf(p.number);
+      const chk = h('input', { type: 'checkbox', class: 'expand-chk', value: p.number, 'aria-label': '원출원인 고객번호로도 검색' });
+      chk.checked = tot <= E.EXPAND_AUTO_MAX;
+      chk.addEventListener('change', renderEstimate);
+      const errs = kinds.map((k) => first.byKey[p.number + ':' + k]).filter((r) => r && r.error);
+      rows.push(h('tr', {}, h('td', {}, h('label', {}, chk, ' 원출원인')), h('td', { class: 'num' }, p.number),
+        h('td', {}, kinds.map((k) => IPV.num.KIND_LABEL[k]).join('·')), h('td', {}, errs.length ? '조회 실패' : String(tot)),
+        h('td', { class: 'small' }, `${p.names.join(' / ') || '명칭 확인 불가'} — 제출한 양수 권리 ${p.regNos.length}건의 출원인` + (tot > E.EXPAND_AUTO_MAX ? ` (등록 ${tot}건으로 많아 자동 선택하지 않음)` : ''))));
+    });
+    $('count-table').replaceChildren(table(['구분', '특허고객번호', '권리 종류', '등록 상태 후보(출원인 기준)', '비고'], rows));
+    renderEstimate();
+    if (prior.failed) showMsg('collect-msg', 'warn', `양수 권리 ${prior.failed}건의 서지를 받지 못해 원출원인을 확인하지 못했습니다(그 권리의 출처는 후보 수집에서 빠질 수 있음).`);
     $('count-box').classList.remove('hidden');
   } finally { pg.done(); $('btn-count').disabled = false; }
 });
@@ -2372,13 +2506,14 @@ $('btn-count').addEventListener('click', async () => {
 async function runVerify(pg) {
   const s = state.session;
   pg.start(1, '후보 목록 수집 중...');
-  const all = await E.searchCandidates(s, state.custs, state.kinds, { onProgress: (d, t) => pg.set(d, t, `후보 검색 ${d} / ${t} (호출 ${s.calls}회)`) });
+  const sc = searchCusts();
+  const all = await E.searchCandidates(s, sc, state.kinds, { onProgress: (d, t) => pg.set(d, t, `후보 검색 ${d} / ${t} (호출 ${s.calls}회)`) });
   pg.start(all.items.length, '현재 권리자 확인 중...');
   const verified = await E.verifyCandidates(s, all.items, (d, t) => pg.set(d, t, `현재 권리자 확인 ${d} / ${t} (누적 호출 ${s.calls}회)`));
   state.all = all; state.verified = verified;
   const aborted = !!(all.aborted || verified.aborted || (state.lookups && state.lookups.aborted));
-  const cmp = E.compare({ prep: state.input, lookups: state.lookups, custs: state.custs, repNames: state.repNames, verified, candidates: all.items, search: all, kinds: state.kinds, soleOnly: soleOnly(), aborted, today: s.today });
-  cmp.meta = { calls: s.calls, cacheHits: s.cacheHits, aborted, searchErrors: all.errors, kinds: state.kinds.slice(), soleOnly: soleOnly(), custs: state.custs.slice(), repNames: state.repNames.slice(), mode: transport.mode, at: new Date() };
+  const cmp = E.compare({ prep: state.input, lookups: state.lookups, custs: state.custs, repNames: state.repNames, verified, candidates: all.items, search: all, kinds: state.kinds, soleOnly: soleOnly(), aborted, today: s.today, expectedName: $('expected-name').value.trim() });
+  cmp.meta = { calls: s.calls, cacheHits: s.cacheHits, aborted, searchErrors: all.errors, kinds: state.kinds.slice(), soleOnly: soleOnly(), custs: state.custs.slice(), expandCusts: sc.filter((c) => !state.custs.includes(c)), repNames: state.repNames.slice(), mode: transport.mode, at: new Date() };
   state.result = cmp;
   resetSim();
   return { all, cmp };
@@ -2456,8 +2591,10 @@ function renderResult(cmp) {
     stat('제출 비율', sm.coverage == null ? '산출 안 함' : sm.coverage + '%'), stat('API 조회', sm.complete ? '완료' : '미완료'));
   const notes = [
     '현재 권리자는 등록원부(등록사항)의 최종권리자 기준이며, 이 결과는 공식 등록원부 확인을 대체하지 않습니다. 공동소유 지분은 KIPRIS에서 제공하지 않아 확인 불가입니다.',
-    '미제출 목록은 특허고객번호(출원인 기준) 검색 결과로 만들었으므로 대표 권리자가 양수받은 권리는 빠졌을 수 있습니다. 미제출 자체를 의뢰인의 과실로 보지 않습니다.',
+    '미제출 목록은 특허고객번호(출원인 기준) 검색 결과로 만들었습니다. 제출한 양수 권리의 원출원인 고객번호도 검색에 더했지만(선택한 경우), 그 밖의 출처에서 양수한 권리는 빠졌을 수 있습니다. 미제출 자체를 의뢰인의 과실로 보지 않습니다.',
   ];
+  (sm.warnings || []).forEach((w) => notes.unshift('확인 필요: ' + w.message));
+  if (sm.viaPrior) notes.push(`원출원인 고객번호 검색으로 찾은 미제출 보유 권리 ${sm.viaPrior}건이 포함되어 있습니다(보조 표시 '양수 권리').`);
   if (cmp.meta && cmp.meta.mode === 'mock') notes.unshift('테스트 데이터(synthetic_)로 만든 결과입니다. 실제 권리와 무관합니다.');
   if (!sm.complete) notes.push('전체 조회 미완료: ' + sm.incompleteReasons.join('; ') + '. 제출 비율은 산출하지 않습니다.');
   $('result-notes').textContent = notes.map((n) => '· ' + n).join('\n');
@@ -2579,7 +2716,10 @@ async function recompute(silent) {
   if (!state.simDocs) return;
   if (!chk.ok) { showMsg('sim-msg', 'warn', chk.errors.join('\n') + '\n설정을 고칠 때까지 이전 결과를 유지합니다.'); return; }
   const prevSel = state.selectedRec || new Set();
-  const rec = await SIM.recommend(state.simDocs.submitted, state.simDocs.candidates, { weights: chk.weights, thresholds: chk.thresholds });
+  const rec = await SIM.recommend(state.simDocs.submitted, state.simDocs.candidates, { weights: chk.weights, thresholds: chk.thresholds, remain: $('opt-remain').checked, today: state.session ? state.session.today : undefined });
+  // 원출원인 검색으로 찾은 후보 표시(엑셀 '수집 경로')
+  const via = new Set(((state.result && state.result.unsubmitted) || []).filter((r) => r.viaPrior).map((r) => r.regNo));
+  rec.items.forEach((x) => { x.viaPrior = via.has(x.regNo); });
   state.recommend = rec;
   state.selectedRec = new Set(Array.from(prevSel).filter((r) => rec.byReg[r]));
   if (!silent) showMsg('sim-msg', 'ok', '바뀐 설정으로 다시 계산했습니다(추가 호출 없음).');
@@ -2592,9 +2732,11 @@ document.querySelectorAll('.sim-w, .sim-th').forEach((el) => el.addEventListener
   recomputeTimer = setTimeout(() => { if (state.simDocs) recompute(false); else readSettings(); }, 300);
 }));
 ['opt-claims', 'opt-cpc'].forEach((id) => $(id).addEventListener('change', simEstimate));
+$('opt-remain').addEventListener('change', () => { if (state.simDocs) recompute(false); });
 $('btn-sim-default').addEventListener('click', () => {
   Object.entries(W_IDS).forEach(([k, id]) => { $(id).value = SIM.DEFAULT_WEIGHTS[k]; });
   Object.entries(TH_IDS).forEach(([k, id]) => { $(id).value = SIM.DEFAULT_THRESHOLDS[k]; });
+  $('opt-remain').checked = true;
   if (state.simDocs) recompute(false); else readSettings();
 });
 $('btn-sim').addEventListener('click', async () => {
@@ -2636,7 +2778,8 @@ function renderSim() {
     chk.addEventListener('change', () => { if (chk.checked) sel.add(x.regNo); else sel.delete(x.regNo); tr.classList.toggle('sel', chk.checked); renderSelCount(); });
     const tr = h('tr', { class: 'clickable' + (chk.checked ? ' sel' : ''), title: '눌러서 상세정보 펼치기' },
       h('td', { class: 'stick1' }, chk), h('td', {}, String(x.rank || '')), h('td', { class: 'num' }, regDisp(x.regNo), copyBtn(regDisp(x.regNo))), h('td', {}, x.kindLabel), h('td', {}, x.title || ''),
-      h('td', { class: 'score' }, x.score == null ? '—' : String(x.score)), h('td', {}, gradeBadge(x.grade), x.multi >= 2 ? h('span', { class: 'flag' }, `제출 ${x.multi}건과 유사`) : null),
+      h('td', { class: 'score' }, x.score == null ? '—' : String(x.score)), h('td', {}, gradeBadge(x.grade), x.multi >= 2 ? h('span', { class: 'flag' }, `제출 ${x.multi}건과 유사`) : null, x.viaPrior ? h('span', { class: 'flag' }, '원출원인 경로') : null),
+      h('td', { class: 'small' }, x.similarity == null ? '—' : String(x.similarity)), h('td', { class: 'small' }, x.remain && x.remain.years != null ? `${x.remain.years}년` + (x.remain.renewable ? '(상표, 반영 안 함)' : x.remainApplied ? ` ×${x.remain.factor}` : '') : '확인 불가'),
       h('td', { class: 'small' }, x.best ? `${regDisp(x.best.regNo)} ${x.best.title}` : ''), h('td', { class: 'small' }, (x.commonClasses || []).join(', ')),
       h('td', { class: 'small' }, (x.keywords || []).join(', ')), h('td', { class: 'small' }, x.partsText || ''), h('td', {}, x.coverage == null ? '' : x.coverage + '%'),
       h('td', { class: 'small' }, (x.reasons || []).join(' ')));
@@ -2644,14 +2787,14 @@ function renderSim() {
     body.push(tr);
     if (simView.open.has(x.regNo)) {
       const kv = (k, v) => [h('b', {}, k), h('span', {}, v || '—')];
-      body.push(h('tr', { class: 'detail' }, h('td', { colspan: '13' }, h('div', { class: 'kv small' },
+      body.push(h('tr', { class: 'detail' }, h('td', { colspan: '15' }, h('div', { class: 'kv small' },
         kv('평균 유사도', x.avg == null ? '' : String(x.avg)),
         kv('상위 3개 제출 권리', (x.top3 || []).map((t) => `${regDisp(t.regNo)} ${t.title} (${t.score}점)`).join(' / ')),
         kv('비교한 제출 권리', `${x.compared}건(같은 종류만)`),
         kv('가중치(적용)', x.partWeights ? Object.entries(x.partWeights).map(([k, v]) => `${SIM.PART_LABEL[k]} ${v}%`).join(', ') : '')))));
     }
   });
-  $('sim-table').replaceChildren(table(['선택', '순위', '등록번호', '종류', '권리 명칭', '유사도', '추천 등급', '가장 유사한 제출 권리', '일치 분류', '공통 키워드', '항목별 유사도', '데이터 충족률', '추천 사유'].map((t, i) => h('th', { class: i === 0 ? 'stick1' : '' }, t)), body));
+  $('sim-table').replaceChildren(table(['선택', '순위', '등록번호', '종류', '권리 명칭', '추천 점수', '추천 등급', '유사도', '잔존 존속기간', '가장 유사한 제출 권리', '일치 분류', '공통 키워드', '항목별 유사도', '데이터 충족률', '추천 사유'].map((t, i) => h('th', { class: i === 0 ? 'stick1' : '' }, t)), body));
   $('sim-count').textContent = `${rows.length}건`;
   $('sim-notes').textContent = rec.notes.map((n) => '· ' + n).join('\n') + (transport.mode === 'mock' ? '\n· 테스트 데이터(synthetic_)로 계산한 결과입니다.' : '');
   renderSelCount();
